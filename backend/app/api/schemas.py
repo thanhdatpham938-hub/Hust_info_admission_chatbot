@@ -35,6 +35,9 @@ class Choice(BaseModel):
 class Clarification(BaseModel):
     mention: str
     choices: list[Choice]
+    # Cau hoi lai khong kem danh sach: frontend hien prompt + the bam tu `choices`; `answer` van du danh sach cho
+    # nguoi goi API khong co giao dien (curl). Mac dinh "" cho checkpoint cu chua co truong nay
+    prompt: str = ""
 
 
 class Metadata(BaseModel):

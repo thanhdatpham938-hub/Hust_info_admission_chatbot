@@ -82,9 +82,11 @@ def create_app(runtime_factory: RuntimeFactory, settings: Settings | None = None
 
     app = FastAPI(title="HUST Info & Admission Assistant", lifespan=lifespan)
     app.state.settings = s
-    # Frontend khac cong/ten mien -> trinh duyet chan neu khong khai bao. Chi GET, POST; khong cookie
+    # Frontend khac cong/ten mien -> trinh duyet chan neu khong khai bao. Chi GET, POST; khong cookie.
+    # expose_headers: khac origin thi trinh duyet giau moi header tru vai header co ban -> frontend khong doc duoc
+    # Retry-After cua 429 (code-review frontend 2026-11-28)
     app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in s.cors_origins.split(",") if o.strip()],
-                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"], expose_headers=["Retry-After"])
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:

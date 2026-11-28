@@ -355,6 +355,9 @@ async def test_m4_hoi_lai_roi_chon_ma_khong_goi_router(env):
     r = await chat(g, tid, ASK)
     assert r["metadata"]["intent"] == "CLARIFICATION_NEEDED"
     assert "1. TE1 – Kỹ thuật Ô tô" in r["answer"] and r["clarification"]["choices"][1]["code"] == "TE-E2"
+    # prompt: cau hoi lai KHONG kem danh sach (frontend ve the tu choices; PLAN - Frontend 5.4, phuong an C)
+    assert r["clarification"]["prompt"] == ('"kỹ thuật ô tô" có thể là một trong các ngành sau, bạn muốn hỏi cái nào?'
+                                            "\nBạn có thể bấm chọn, gõ mã hoặc số thứ tự.")
     assert ctx_of(r)["pending"]["mention"] == "kỹ thuật ô tô"
     r = await chat(g, tid, "TE-E2")
     assert len(router.seen) == 1                                 # duong tat: khong goi Router
@@ -438,6 +441,7 @@ async def test_m29_m30_khong_ro_hai_lan_thi_tha(env):
     r = await chat(g, tid, "cái kia")                            # chi tro: cong chan, khong goi Router
     assert len(router.seen) == 1
     assert "chưa rõ bạn chọn" in r["answer"] and "TE1 / TE-E2" in r["answer"]
+    assert r["clarification"]["prompt"] == "Mình chưa rõ bạn chọn cái nào. Bạn bấm chọn, gõ mã (TE1 / TE-E2) hoặc số thứ tự nhé."
     assert ctx_of(r)["pending"]["retries"] == 1
     r = await chat(g, tid, "ừ")
     assert r["metadata"]["fallback_reason"] == "released" and "kỹ thuật ô tô" in r["answer"]

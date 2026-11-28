@@ -216,10 +216,12 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
             pending = ctx["pending"]
             code = reason
         cands = pending["candidates"]
-        text = T.render(code, lang, mention=pending["mention"], kind=T.kind_name(pending["entity_type"], lang),
-                        choices=T.choices_block(cands), codes=" / ".join(c["code"] for c in cands))
+        kw = {"mention": pending["mention"], "kind": T.kind_name(pending["entity_type"], lang),
+              "codes": " / ".join(c["code"] for c in cands)}
+        text = T.render(code, lang, choices=T.choices_block(cands), **kw)
         return {"turn": {**t, "answer": text, "pending_new": pending, "outcome": "clarify",
-                         "clarification": {"mention": pending["mention"], "choices": cands},
+                         "clarification": {"mention": pending["mention"], "choices": cands,
+                                           "prompt": T.clarify_prompt(code, lang, **kw)},
                          "intent_final": "CLARIFICATION_NEEDED"}}
 
     # ------------------------------------------------------------ announcement (AC9)

@@ -188,6 +188,24 @@ async def test_qua_tan_suat_tra_429_het_cua_so_thi_goi_lai_duoc():
     assert again.status_code == 200
 
 
+async def test_cors_cho_trinh_duyet_doc_retry_after():
+    """Frontend khac origin: khong khai expose_headers thi trinh duyet giau Retry-After, o nhap khong dem nguoc."""
+    hdr = {"Origin": "http://localhost:3000"}
+    q = {"message": "Điểm IT1 2025?"}
+    async with client_for(FakeRuntime(), clock=Clock(), rate_limit_per_min=1) as c:
+        assert (await c.post("/api/chat", json=q, headers=hdr)).status_code == 200
+        over = await c.post("/api/chat", json=q, headers=hdr)
+    assert over.status_code == 429
+    assert "retry-after" in over.headers.get("access-control-expose-headers", "").lower()
+
+
+async def test_clarification_co_prompt_qua_api():
+    async with client_for(FakeRuntime(ask_script())) as c:
+        body = (await c.post("/api/chat", json={"message": ASK})).json()
+    assert body["clarification"]["prompt"].startswith('"kỹ thuật ô tô" có thể là')
+    assert "TE1" not in body["clarification"]["prompt"]
+
+
 class GateRouter:
     """Router dung cho toi khi `gate` mo: giu luot dau dang chay de gui luot thu hai."""
 
