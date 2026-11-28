@@ -20,3 +20,8 @@ docs/ghi_chu/
 docs/PLAN*.md
 
 .claude/CLAUDE.md
+# Bản mẫu giao diện (tham khảo, có vendor react lặp 3 lần); asset cần dùng đã chép vào frontend/public
+frontend_demo/
+
+# Moi truong ao Python (cai lai bang pip install -r backend/requirements.txt)
+.venv/
