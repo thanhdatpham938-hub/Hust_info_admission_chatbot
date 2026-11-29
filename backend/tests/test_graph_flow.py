@@ -92,6 +92,12 @@ class Tools:
             raise psycopg.OperationalError("mat ket noi")
         if len(inp.programs) > 3:
             return ToolResult(status=Status.INVALID, error_code=ErrorCode.INVALID_REQUEST, message=TOO_MANY_MESSAGE)
+        if any("xyz" in m for m in inp.methods):                 # nhu tool that (B04): phuong thuc khong hieu
+            return ToolResult(status=Status.NOT_FOUND, error_code=ErrorCode.ENTITY_NOT_FOUND,
+                              missing=[Missing(what=inp.methods[0], reason="method_not_recognized",
+                                               options=["Phương thức A", "Phương thức B"])],
+                              resolved=[Resolved(mention=p, entity_type="program", codes=[p], matched_by="exact")
+                                        for p in inp.programs])
         if 2020 in inp.years:
             return ToolResult(status=Status.NOT_FOUND, error_code=ErrorCode.DATA_NOT_FOUND,
                               missing=[Missing(what="năm 2020", reason="year_out_of_range",
@@ -571,3 +577,21 @@ async def test_review6_van_ban_sai_bat_ky_loi_nao_sau_viet_lai_cung_noi_that():
     g, tid = env_synth({"q": ro(intent="REGULATION_QUERY", calls=[T7("quy chế")])}, synth)
     r = await chat(g, tid, "q")
     assert r["metadata"]["fallback_reason"] == "low_confidence" and "Nội dung quy chế" not in r["answer"]
+
+
+# ---------------------------------------------------------------- B04/B05 (PLAN - Sua loi P0 (v1), buoc B)
+async def test_b04_phuong_thuc_khong_nhan_ra_tra_cau_mau_kem_danh_sach_va_nho_nganh(env):
+    g, router, tools, tid = env({"q": ro(calls=[T1(["IT1"], [2025], ["phương thức xyz"])])})
+    r = await chat(g, tid, "q")
+    assert r["metadata"]["fallback_reason"] == "method_not_recognized"
+    assert 'chưa nhận ra phương thức "phương thức xyz"' in r["answer"]
+    assert "- Phương thức A\n- Phương thức B" in r["answer"]
+    assert ctx_of(r)["programs"] == ["IT1"]                  # cau hoi hop le: luot sau van nho nganh
+
+
+def test_b05_cau_mau_nhom_khong_nhan_ra_hai_ngon_ngu():
+    from app.graph import templates as T
+    vi = T.render("group_not_recognized", "vi", mention="nhóm xyz", options="Chương trình chuẩn, PFIEV")
+    en = T.render("group_not_recognized", "en", mention="xyz group", options="Chương trình chuẩn, PFIEV")
+    assert 'chưa nhận ra nhóm chương trình "nhóm xyz"' in vi and "Chương trình chuẩn, PFIEV" in vi
+    assert "xyz group" in en and "Chương trình chuẩn, PFIEV" in en

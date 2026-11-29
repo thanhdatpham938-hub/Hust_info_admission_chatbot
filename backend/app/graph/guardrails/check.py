@@ -7,6 +7,7 @@ vi / nam. KHONG bat duoc: so dung nhung gan nham cho, hieu sai nghia van ban (xe
 
 import re
 
+from app.graph.guardrails.claims import institution_claims
 from app.graph.guardrails.numbers import strange_numbers
 from app.graph.render import sources_block
 
@@ -69,18 +70,23 @@ def verify(text: str, ev: dict) -> tuple[str, list[str], set[int]]:
     rag_ids = {c["id"] for it in ev["payload"]["evidence"] for c in it.get("chunks") or []}
     if ev["rag_used"] and not used & rag_ids:
         issues.append(CITATION_ISSUE)
-    bad = strange_numbers(text, set(ev["allowed"]))
+    bad = strange_numbers(text, set(ev["allowed"]), set(ev["allowed_dec"]))
     if bad:
         issues.append("Các số sau KHÔNG có trong dữ liệu, phải bỏ hoặc sửa đúng theo evidence: " + ", ".join(bad))
     if used & rag_ids and ev.get("chunk_numbers"):
         # N15 (S12): so co trong du lieu nhung o doan khac (vd. nguong CPA cua Dieu 12 gan vao Dieu 19). Chay doc lap
         # voi kiem so la de bao ca hai loai trong MOT lan viet lai (code-review 2026-11-26)
-        cited_numbers = set(ev["allowed_base"]).union(
-            *[set(ev["chunk_numbers"].get(str(i), [])) for i in used & rag_ids])
-        wrong_place = [x for x in strange_numbers(text, cited_numbers) if x not in bad]
+        cited = used & rag_ids
+        cited_numbers = set(ev["allowed_base"]).union(*[set(ev["chunk_numbers"].get(str(i), [])) for i in cited])
+        cited_dec = set(ev["allowed_base_dec"]).union(*[set(ev["chunk_decimals"].get(str(i), [])) for i in cited])
+        wrong_place = [x for x in strange_numbers(text, cited_numbers, cited_dec) if x not in bad]
         if wrong_place:
             issues.append("Các số sau không có trong những đoạn văn bản bạn đã trích dẫn: " + ", ".join(wrong_place)
                           + ". Chỉ dùng số có trong đoạn đã trích, hoặc trích dẫn đúng đoạn chứa số đó, hoặc bỏ số.")
+    claims = institution_claims(text)                       # A3 (PLAN Sua loi P0): noi thay nha truong / tu van do
+    if claims:
+        issues.append("Không được khẳng định thay nhà trường hay phán đoán kết quả xét tuyển của người hỏi ("
+                      + "; ".join(claims) + "). Chỉ nêu số liệu và quy định khách quan.")
     if ev["tuition_used"] and MONEY.search(text) and not (UNIT.search(text) and YEAR.search(text)):
         issues.append("Học phí phải ghi rõ đơn vị (/năm hoặc /học kỳ) và năm áp dụng.")
     if ev["payload"].get("language") == "en":

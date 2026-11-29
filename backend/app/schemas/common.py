@@ -41,6 +41,10 @@ MissingReason = Literal[
     "method_no_score",      # phuong thuc khong co diem nam do (tuyen thang; XTTN nam 2024)
     "entity_not_found",     # cum tu khong khop nganh/phuong thuc nao
     "not_collected",        # du lieu chua thu thap (chi tieu theo phuong thuc, so ho so...)
+    # B04/B05 (PLAN - Sua loi P0 (v1), buoc B): nguoi dung CO NEU bo loc ma khong gia tri nao hieu duoc -> tool KHONG
+    # tra du lieu (truoc: bo loc bi bo, tra rong hon cau hoi). `options` = cac gia tri hop le de nguoi dung chon
+    "method_not_recognized",
+    "group_not_recognized",
 ]
 
 
@@ -48,6 +52,7 @@ class Missing(BaseModel):
     what: str
     reason: MissingReason
     available_years: list[int] = []
+    options: list[str] = []         # chi dung voi *_not_recognized
 
 
 class Candidate(BaseModel):

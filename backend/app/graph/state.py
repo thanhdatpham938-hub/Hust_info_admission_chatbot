@@ -68,6 +68,7 @@ class Turn(TypedDict, total=False):
     citations: list[dict]
     retry: int
     verify_issues: list[str]
+    drafts: list[str]          # moi ban nhap Synthesizer, ke ca ban bi verify loai (PLAN Sua loi P0, buoc 0: ghi vet)
     trace_id: str | None
 
 

@@ -59,6 +59,15 @@ TEMPLATES: dict[str, dict[str, str]] = {
               + OFFICIAL_URL,
         "en": "I don't have data on {missing}.{available} You can check the official admissions site: "
               + OFFICIAL_URL},
+    # B04/B05 (PLAN - Sua loi P0 (v1), buoc B): danh sach do tool sinh tu bang du lieu (Missing.options)
+    "method_not_recognized": {
+        "vi": "Mình chưa nhận ra phương thức \"{mention}\". Với năm bạn hỏi, dữ liệu có điểm chuẩn theo các phương "
+              "thức:\n{options}\nBạn hỏi lại theo một phương thức trong danh sách nhé.",
+        "en": "I couldn't recognize the admission method \"{mention}\". For the year you asked, cut-off scores are "
+              "available for these methods (Vietnamese names):\n{options}\nPlease ask again with one of them."},
+    "group_not_recognized": {
+        "vi": "Mình chưa nhận ra nhóm chương trình \"{mention}\". Các nhóm hiện có: {options}.",
+        "en": "I couldn't recognize the program group \"{mention}\". Available groups (Vietnamese names): {options}."},
     "low_confidence": {
         "vi": "Mình không tìm thấy thông tin đủ tin cậy trong nguồn dữ liệu hiện tại để trả lời câu này. Bạn có thể "
               "kiểm tra tại nguồn chính thức của HUST: " + OFFICIAL_URL,

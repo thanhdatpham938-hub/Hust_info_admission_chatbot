@@ -138,3 +138,51 @@ async def test_ten_mo_ho_lay_het_ung_vien(dbctx):
 
 async def test_limit_qua_lon(dbctx):
     assert (await list_programs(In(metric="score", limit=500), dbctx)).status == Status.INVALID
+
+
+# ---------------------------------------------------------------- B05 (PLAN - Sua loi P0 (v1), buoc B)
+@pytest.mark.parametrize("kw", [{"method": "phương thức xyz"}, {"without_method": "phương thức xyz"}])
+async def test_b05_phuong_thuc_khong_nhan_ra_thi_khong_tra_dong(dbctx, kw):
+    res = await list_programs(In(metric="score", years=[2025], limit=3, **kw), dbctx)
+    assert res.status == Status.NOT_FOUND and not (res.data and res.data.rows)
+    assert res.missing[0].reason == "method_not_recognized" and res.missing[0].options
+
+
+async def test_b05_nhom_khong_nhan_ra_la_pham_vi_duy_nhat_thi_khong_tra_ca_truong(dbctx):
+    """Truoc: "nganh cao nhat cua nhom XYZ" tra nganh cao nhat TOAN TRUONG."""
+    # Khong dung "chuong trinh xyz": resolver fuzzy khop nham no thanh Elitech (85,7 diem, loi B14 ghi rieng)
+    res = await list_programs(In(metric="score", years=[2025], method="THPT", limit=3,
+                                 program_group="nhóm xyz"), dbctx)
+    assert res.status == Status.NOT_FOUND and not (res.data and res.data.rows)
+    m = res.missing[0]
+    assert m.reason == "group_not_recognized" and set(m.options) == {
+        "Chương trình chuẩn", "Chương trình chất lượng cao ELITECH", "Chương trình Việt - Pháp PFIEV",
+        "Chương trình liên kết đào tạo quốc tế"}
+
+
+@pytest.mark.parametrize("kw", [{"method": "phương thức xyz"}, {"without_method": "phương thức xyz"}])
+async def test_b05_nam_ngoai_pham_vi_bao_nam_truoc_khong_ra_danh_sach_rong(dbctx, kw):
+    """code-review 2026-11-30: years=[2020] -> pick_years ra [] -> cau mau voi danh sach phuong thuc RONG."""
+    res = await list_programs(In(metric="score", years=[2020], **kw), dbctx)
+    assert res.status == Status.NOT_FOUND
+    assert any(m.reason == "year_out_of_range" for m in res.missing)
+    assert all(m.options for m in res.missing if m.reason == "method_not_recognized")
+
+
+async def test_b05_nhom_nhan_ra_nhung_chua_mo_nam_do_thi_khong_tra_ca_truong(dbctx):
+    """code-review 2026-11-30: CH-E20 mo nam 2026. Truoc: bo loc -> tra ca truong; ban dau B05: bao sai "chua nhan
+    ra nhom". Dung: khong tra dong, giu ly do program_not_open."""
+    res = await list_programs(In(metric="score", years=[2025], method="THPT", limit=3,
+                                 program_group="Hóa học Mỹ phẩm"), dbctx)
+    assert res.status == Status.NOT_FOUND and not (res.data and res.data.rows)
+    assert [m.reason for m in res.missing] == ["program_not_open"]
+
+
+async def test_b05_r033_nhom_la_nhung_da_co_truong_thi_loc_theo_truong(dbctx, tables):
+    """Anh chot 2026-11-30: con pham vi khac da hieu (Truong/Khoa, nganh) thi van loc theo do, ghi phan thieu."""
+    res = await list_programs(In(metric="score", years=[2025], method="THPT", faculty="Vật liệu",
+                                 program_group="MS", limit=None), dbctx)
+    fac = faculty_of(tables)
+    assert res.status == Status.PARTIAL and res.data.rows
+    assert {fac[r.program_code] for r in res.data.rows} == {res.data.rows[0].faculty_code}
+    assert any(m.what == "MS" and m.reason == "entity_not_found" for m in res.missing)

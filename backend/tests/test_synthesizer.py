@@ -282,6 +282,42 @@ def test_n15_van_kiem_so_la_toan_cuc_nhu_cu():
     assert any("KHÔNG có trong dữ liệu" in i for i in issues)
 
 
+# ---------------------------------------------------------------- B02 (PLAN - Sua loi P0 (v1), A2)
+D19_THAT = {**RAG_CHUNK, "dieu_no": "19", "heading": "Điều 19. Cảnh báo học tập và buộc thôi học", "page_no": "18",
+            "text": "c) Áp dụng cảnh báo học tập mức 3 đối với sinh viên có số TC nợ đọng từ đầu khóa lớn hơn 24. "
+                    "e) Không xét cảnh báo học tập với học kỳ hè. 2. Hạn chế khối lượng học tập là hình thức buộc "
+                    "những sinh viên đang bị cảnh báo học tập từ mức 2 trở lên đăng ký tối đa 14 TC",
+            "citation": {"title": "Quy chế đào tạo — Điều 19", "url": "https://x/qcdt"}}
+
+
+def test_b02_nguong_cpa_bia_bi_bat_du_doan_co_so_thu_tu_khoan_2():                     # S12
+    ev = build_evidence("CPA tối thiểu?", "REGULATION_QUERY", "vi", None, [RAG_CALL], [rag_result(D19_THAT)])
+    cid = ev["payload"]["evidence"][0]["chunks"][0]["id"]
+    _, issues, _ = verify(f"CPA không được thấp hơn 2,0 để tránh bị cảnh báo học tập [{cid}].", ev)
+    assert any("2,0" in i and "KHÔNG có trong dữ liệu" in i for i in issues)
+    assert verify(f"Cảnh báo mức 3 khi số TC nợ đọng lớn hơn 24 [{cid}].", ev)[1] == []
+
+
+def test_b02_so_thap_phan_cua_doan_khong_duoc_trich_bi_bat():
+    """Dieu 12 co "2,5" viet thap phan; chi trich Dieu 19 ma ghi "2,5" -> sai doan (N15 dung tap thap phan)."""
+    ev = two_chunks_evidence()
+    ch = {c["heading"]: c["id"] for c in ev["payload"]["evidence"][0]["chunks"]}
+    _, issues, _ = verify(f"CPA dưới 2,5 thì bị cảnh báo [{ch['Điều 19. Cảnh báo học tập']}].", ev)
+    assert any("2,5" in i and "đã trích dẫn" in i for i in issues)
+
+
+def test_b02_diem_float_cua_bang_viet_thap_phan_khong_bao_nham():
+    res = t1_result()
+    res["data"]["rows"][0]["score"] = 19.0
+    ev = build_evidence("Điểm?", "ADMISSION_QUERY", "vi", None, [CALL], [res])
+    assert verify("Điểm chuẩn P0 năm 2025 là 19,0 (thang 30) [1].", ev)[1] == []
+
+
+def test_b02_diem_thap_phan_nguoi_dung_neu_khi_xin_tu_van_duoc_phep():
+    ev = build_evidence("Em được 25,5 điểm có nên chọn P0?", "ADMISSION_QUERY", "vi", "advice", [CALL], [t1_result()])
+    assert verify("Với 25,5 điểm, điểm chuẩn P0 năm 2025 là 20,5 [1].", ev)[1] == []
+
+
 # ---------------------------------------------------------------- loi code-review 2026-11-26
 def test_review1_hai_doan_chung_id_khong_mat_so_cua_doan_dau():
     """Hai doan cung url + vi tri -> cung [n]; so cua ca hai doan deu duoc phep (truoc: doan sau ghi de)."""

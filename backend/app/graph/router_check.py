@@ -201,6 +201,31 @@ def reconcile(calls: list, question: str, scan: ScanResult, aliases: AliasIndex)
     return fixes + fix_academic_years(calls, question)
 
 
+METHOD_FIELDS = ("methods", "method", "without_method")
+
+
+def drop_codes_in_method_fields(calls: list, aliases: AliasIndex) -> list[str]:
+    """B04 (PLAN - Sua loi P0 (v1), anh chot 2026-11-30, ca P016): gia tri o o PHUONG THUC ma khop chinh xac mot MA
+    NGANH va khong la cach goi phuong thuc nao -> Router dien nham o, bo di. Luat theo loai du lieu, khong va rieng ca.
+    Truoc B04 tool bo ca bo loc nen tinh co dung; sau B04 gia tri la -> cau mau "chua nhan ra phuong thuc".
+    Chay CA KHI dang chon (reconcile thi khong)."""
+    out = []
+    for c in calls:
+        for f in METHOD_FIELDS:
+            if not hasattr(c.args, f):
+                continue
+            v = getattr(c.args, f)
+            vals = v if isinstance(v, list) else ([v] if v else [])
+            types = {x: {e.entity_type for e in aliases.exact.get(normalize(x), [])} for x in vals}
+            bad = [x for x in vals if "program" in _code_types(x, aliases) and "method" not in types[x]]
+            if not bad:
+                continue
+            keep = [x for x in vals if x not in bad]
+            setattr(c.args, f, keep if isinstance(v, list) else (keep[0] if keep else None))
+            out += [f"{c.tool}.{f}: bỏ \"{x}\" (mã ngành, không phải phương thức)" for x in bad]
+    return out
+
+
 def fix_academic_years(calls: list, question: str) -> list[str]:
     """Hoc phi: years la "nam hoc bat dau" (TuitionInput). Cau "nam hoc 2026-2027" ma Router dien [2026, 2027]
     -> [2026]; khong thi tool bao thieu nam 2027 (S39)."""

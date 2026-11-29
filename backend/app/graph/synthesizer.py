@@ -16,7 +16,7 @@ from openai import AsyncOpenAI
 from app.core.config import get_settings
 from app.core.llm import get_llm
 from app.entity_resolution.normalize import normalize
-from app.graph.guardrails.numbers import numbers_in, question_numbers
+from app.graph.guardrails.numbers import decimals_in, numbers_in, question_numbers
 from app.graph.render import LONG_TABLE, md_table
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "synthesizer.md"
@@ -222,22 +222,31 @@ def build_evidence(question: str, intent: str, language: str, scope_note: str | 
     # N15 (S12): so thuoc DOAN VAN BAN chi duoc dung khi chinh doan do duoc trich. `allowed_base` = moi so KHONG nam
     # trong doan van ban (du lieu bang, thieu, vi tri nguon, bang do code dung, so trong cau hoi, nam nay / ngoai);
     # `chunk_numbers[id]` = so cua tung doan. `allowed` (toan cuc) = base + moi doan, giu de kiem so la nhu cu.
-    base = numbers_in([r.get("data") for call, r in zip(calls, results) if call["tool"] != "rag_search"]
-                      + [r.get("missing") for r in results] + [s["location"] for s in sources] + tables)
-    base |= question_numbers(question, advice=scope_note == "advice")
+    # B02 (PLAN - Sua loi P0, A2): moi tap co ban "thap phan" song song (*_dec): so viet "2,0" chi khop so viet thap phan
+    base_src = ([r.get("data") for call, r in zip(calls, results) if call["tool"] != "rag_search"]
+                + [r.get("missing") for r in results] + [s["location"] for s in sources] + tables)
+    base, base_dec = numbers_in(base_src), decimals_in(base_src)
+    asked = question_numbers(question, advice=scope_note == "advice")
+    base |= asked
+    base_dec |= asked                                          # nguoi dung tu viet "25,5 diem" khi xin tu van
     if today:
         base |= {float(today.year), float(today.year - 1)}
     # Gop (khong ghi de): nhieu doan cung url + vi tri dung chung mot [n] (source_id). Kem `year`, `cohort` vi hai
     # truong nay gui cho LLM trong payload (code-review 2026-11-26)
     per_chunk: dict[str, set[float]] = {}
+    per_chunk_dec: dict[str, set[float]] = {}
     for it in evidence:
         for ch in it.get("chunks") or []:
-            per_chunk.setdefault(str(ch["id"]), set()).update(numbers_in(
-                [ch.get("text"), ch.get("heading"), ch.get("document"), ch.get("year"), ch.get("cohort")]))
+            src = [ch.get("text"), ch.get("heading"), ch.get("document"), ch.get("year"), ch.get("cohort")]
+            per_chunk.setdefault(str(ch["id"]), set()).update(numbers_in(src))
+            per_chunk_dec.setdefault(str(ch["id"]), set()).update(decimals_in(src))
     chunk_numbers = {k: sorted(v) for k, v in per_chunk.items()}
     allowed = set(base).union(*per_chunk.values())
+    allowed_dec = set(base_dec).union(*per_chunk_dec.values())
     return {"payload": payload, "sources": sources, "tables": tables, "allowed": sorted(allowed),
             "allowed_base": sorted(base), "chunk_numbers": chunk_numbers,
+            "allowed_dec": sorted(allowed_dec), "allowed_base_dec": sorted(base_dec),
+            "chunk_decimals": {k: sorted(v) for k, v in per_chunk_dec.items()},
             "rag_used": rag_used, "tuition_used": tuition_used,
             "table_source_ids": sorted({n for it in evidence for n in it.get("source_ids", [])})}
 

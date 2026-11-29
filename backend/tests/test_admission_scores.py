@@ -143,3 +143,41 @@ async def test_nguon_du_cho_moi_dong(dbctx):
 async def test_khong_tim_thay_nganh(dbctx):
     res = await admission_scores(In(programs=["ngành không tồn tại xyz"]), dbctx)
     assert res.status == Status.NOT_FOUND and res.error_code == ErrorCode.ENTITY_NOT_FOUND
+
+
+# ---------------------------------------------------------------- B04 (PLAN - Sua loi P0 (v1), buoc B)
+METHODS_2025 = ["Xét tuyển theo điểm thi Đánh giá tư duy (TSA)", "Xét tuyển theo điểm thi tốt nghiệp THPT",
+                "Xét tuyển tài năng diện 1.2: Xét tuyển theo chứng chỉ quốc tế",
+                "Xét tuyển tài năng diện 1.3: Xét tuyển theo hồ sơ năng lực kết hợp phỏng vấn"]
+
+
+async def test_b04_phuong_thuc_khong_nhan_ra_thi_khong_tra_dong_nao(dbctx):
+    """Truoc: bo loc phuong thuc -> tra MOI phuong thuc, Synthesizer noi sai (S02)."""
+    res = await admission_scores(In(programs=["EM-E14"], years=[2025], methods=["phương thức xyz"]), dbctx)
+    assert res.status == Status.NOT_FOUND and res.error_code == ErrorCode.ENTITY_NOT_FOUND
+    assert not (res.data and res.data.rows)
+    m = res.missing[0]
+    assert (m.what, m.reason, m.options) == ("phương thức xyz", "method_not_recognized", METHODS_2025)
+
+
+async def test_b04_danh_sach_phuong_thuc_nam_2024(dbctx):
+    """Nam 2024 chua co diem Xet tuyen tai nang -> chi liet ke THPT va TSA."""
+    res = await admission_scores(In(programs=["IT1"], years=[2024], methods=["phương thức xyz"]), dbctx)
+    assert res.missing[0].options == METHODS_2025[:2]
+
+
+async def test_b04_cau_mau_van_giu_phan_thieu_khac(dbctx):
+    """code-review 2026-11-30: not_recognized truoc day bo mat nam / nganh thieu da gom."""
+    res = await admission_scores(In(programs=["IT1"], years=[2019, 2025], methods=["phương thức xyz"]), dbctx)
+    assert res.missing[0].reason == "method_not_recognized"
+    assert any(m.reason == "year_out_of_range" for m in res.missing)
+
+
+async def test_b04_nhan_ra_mot_phan_van_loc_theo_phan_nhan_ra(dbctx):
+    res = await admission_scores(In(programs=["IT1"], years=[2025], methods=["THPT", "phương thức xyz"]), dbctx)
+    assert res.status == Status.PARTIAL and {r.method_code for r in res.data.rows} == {"THPT"}
+
+
+async def test_b04_s02_dien_1_3_ra_dung_diem(dbctx):
+    res = await admission_scores(In(programs=["EM-E14"], years=[2025], methods=["Xét tuyển tài năng diện 1.3"]), dbctx)
+    assert [(r.method_code, r.score) for r in res.data.rows] == [("XTTN_1.3", 59.16)]

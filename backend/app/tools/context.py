@@ -45,6 +45,7 @@ class ToolContext:
         self.methods = {r["method_code"]: Method(r["method_code"], r["method_name"], r["scale"],
                                                  r["parent_method"] or None) for r in T["admission_methods"]}
         self.combinations = {r["combination_code"] for r in T["combinations"]}
+        self.group_names = {r["program_group_code"]: r["group_name"] for r in T["program_groups"]}
         # ma nganh -> nhom chuong trinh (chuan / elitech / pfiev / lien_ket): pick_choice buoc 5b ("hệ chuẩn")
         self.program_group = {r["program_code"]: r["program_group_code"] for r in T["programs"]}
         # ma nganh -> (ten tieng Viet chinh thuc, ten tieng Anh) cho Synthesizer (PLAN Synthesizer Q6 = C): ten Anh
@@ -96,6 +97,21 @@ class ToolContext:
         """XTTN -> [XTTN_1.1, XTTN_1.2, XTTN_1.3]: bang diem chuan ghi theo ma con."""
         children = sorted(c for c, m in self.methods.items() if m.parent == code)
         return children or [code]
+
+    def method_options(self, years: list[int]) -> list[str]:
+        """Ten cac phuong thuc CO diem chuan o mot trong `years` (cau mau B04). Sinh tu bang, khong viet tay: nam sau
+        doi phuong thuc chi sua CSV. Ma con ghi ca ten cha + dien: "Xét tuyển tài năng diện 1.2: Xét tuyển theo ..."."""
+        out = []
+        for code in sorted(self.methods):
+            if not set(years) & set(self.coverage.score_years_by_method.get(code, [])):
+                continue
+            m = self.methods[code]
+            parent = self.methods.get(m.parent) if m.parent else None
+            out.append(f"{parent.name} diện {code.split('_', 1)[-1]}: {m.name}" if parent else m.name)
+        return out
+
+    def group_options(self) -> list[str]:
+        return [self.group_names[c] for c in sorted(self.group_names)]
 
 
 _ctx: ToolContext | None = None
