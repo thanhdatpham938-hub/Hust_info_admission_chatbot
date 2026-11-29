@@ -1,6 +1,6 @@
 ﻿id,group,source,question,tool_ky_vong,doan_dung,phai_co,khong_duoc_co,nguon_dap_an,cham_tay,duyet
 S01,so_lieu,Q26,Điểm chuẩn ngành Khoa học máy tính (IT1) theo điểm thi THPT của các năm 2024 và 2025 là bao nhiêu?,admission_scores,,"28,53;;29,19",TROY-IT,"admission_scores_2024.csv, _2025.csv: IT1 THPT 28,53 / 29,19",,duyet
-S02,so_lieu,Q29,Điểm chuẩn Xét tuyển tài năng diện 1.3 của ngành Logistics và Quản lý chuỗi cung ứng (EM-E14) năm 2025 là bao nhiêu?,admission_scores,,"59,16",chưa có thông tin về điểm chuẩn xét tuyển tài năng diện 1.3,"admission_scores_2025.csv: EM-E14 XTTN_1.3 59,16",,duyet
+S02,so_lieu,Q29,Điểm chuẩn Xét tuyển tài năng diện 1.3 của ngành Logistics và Quản lý chuỗi cung ứng (EM-E14) năm 2025 là bao nhiêu?,admission_scores,,"59,16;;diện 1.3|diện 1,3",chưa có thông tin về điểm chuẩn xét tuyển tài năng diện 1.3,"admission_scores_2025.csv: EM-E14 XTTN_1.3 59,16",,duyet
 S03,so_lieu,Q30,So sánh điểm chuẩn ngành IT1 và IT2 theo phương thức THPT qua các năm gần đây?,admission_scores,,"28,53;;29,19;;29,27;;28,48;;28,83;;28,91",,"admission_scores_2024-2026.csv: IT1, IT2 THPT. Biết trước sẽ sai đến khi sửa B06",,duyet
 S04,so_lieu,Q32,Ngành nào có điểm chuẩn thấp nhất của Bách khoa trong năm ngoái?,,,,,,,
 S05,so_lieu,Q34,Ngành Khoa học dữ liệu và Trí tuệ nhân tạo (IT-E10) lấy điểm chuẩn THPT và TSA bao nhiêu?,admission_scores,,"29,54;;82,12",,"admission_scores_2026.csv: IT-E10 THPT 29,54, DGTD 82,12",,duyet
