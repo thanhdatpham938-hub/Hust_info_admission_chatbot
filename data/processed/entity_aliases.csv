@@ -265,6 +265,22 @@ diện 1.1,method,XTTN_1.1,colloquial,unique,,,2026.1
 diện 1.2,method,XTTN_1.2,colloquial,unique,,,2026.1
 diện 1.3,method,XTTN_1.3,colloquial,unique,,,2026.1
 hồ sơ năng lực,method,XTTN_1.3,colloquial,unique,,,2026.1
+Xét tuyển tài năng diện 1.1,method,XTTN_1.1,colloquial,unique,,Tên gọi đầy đủ trong đề án (PLAN Sua loi P0 B04),2026.1
+xét tuyển tài năng 1.1,method,XTTN_1.1,colloquial,unique,,Tên gọi đầy đủ trong đề án (PLAN Sua loi P0 B04),2026.1
+XTTN diện 1.1,method,XTTN_1.1,colloquial,unique,,Tên gọi đầy đủ trong đề án (PLAN Sua loi P0 B04),2026.1
+Xét tuyển tài năng diện 1.2,method,XTTN_1.2,colloquial,unique,,Tên gọi đầy đủ trong đề án (PLAN Sua loi P0 B04),2026.1
+xét tuyển tài năng 1.2,method,XTTN_1.2,colloquial,unique,,Tên gọi đầy đủ trong đề án (PLAN Sua loi P0 B04),2026.1
+XTTN diện 1.2,method,XTTN_1.2,colloquial,unique,,Tên gọi đầy đủ trong đề án (PLAN Sua loi P0 B04),2026.1
+Xét tuyển tài năng diện 1.3,method,XTTN_1.3,colloquial,unique,,Tên gọi đầy đủ trong đề án (PLAN Sua loi P0 B04),2026.1
+xét tuyển tài năng 1.3,method,XTTN_1.3,colloquial,unique,,Tên gọi đầy đủ trong đề án (PLAN Sua loi P0 B04),2026.1
+XTTN diện 1.3,method,XTTN_1.3,colloquial,unique,,Tên gọi đầy đủ trong đề án (PLAN Sua loi P0 B04),2026.1
+xét hồ sơ và phỏng vấn,method,XTTN_1.3,colloquial,unique,,Cách gọi của diện 1.3 (PLAN Sua loi P0 B04),2026.1
+thi tư duy,method,DGTD,colloquial,unique,,Cách gọi tắt (PLAN Sua loi P0 B04),2026.1
+SAT,method,XTTN_1.2,abbrev,unique,,Quy định XTTN 2026 Điều 1 khoản b: diện 1.2 gồm SAT ACT A-Level AP IB. Không thêm IELTS (mơ hồ),2026.1
+ACT,method,XTTN_1.2,abbrev,unique,,Quy định XTTN 2026 Điều 1 khoản b: diện 1.2 gồm SAT ACT A-Level AP IB. Không thêm IELTS (mơ hồ),2026.1
+A-Level,method,XTTN_1.2,abbrev,unique,,Quy định XTTN 2026 Điều 1 khoản b: diện 1.2 gồm SAT ACT A-Level AP IB. Không thêm IELTS (mơ hồ),2026.1
+AP,method,XTTN_1.2,abbrev,unique,,Quy định XTTN 2026 Điều 1 khoản b: diện 1.2 gồm SAT ACT A-Level AP IB. Không thêm IELTS (mơ hồ),2026.1
+IB,method,XTTN_1.2,abbrev,unique,,Quy định XTTN 2026 Điều 1 khoản b: diện 1.2 gồm SAT ACT A-Level AP IB. Không thêm IELTS (mơ hồ),2026.1
 Công nghệ thông tin,program,IT1,colloquial,clarify,,Cùng tập mã với alias tiếng Anh 'Information Technology' (Q9),2026.1
 Công nghệ thông tin,program,IT2,colloquial,clarify,,Cùng tập mã với alias tiếng Anh 'Information Technology' (Q9),2026.1
 Công nghệ thông tin,program,IT-E6,colloquial,clarify,,Cùng tập mã với alias tiếng Anh 'Information Technology' (Q9),2026.1
