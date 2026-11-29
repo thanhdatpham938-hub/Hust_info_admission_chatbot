@@ -165,7 +165,7 @@ export function ChatApp({ mode = API_MODE, fetchImpl: given, baseUrl = API_URL }
               <Welcome onAsk={(q) => ask(q)} disabled={blocked} />
             )}
           </div>
-          <div className={`flex flex-col gap-2 border-t border-line bg-white pt-2.5 pb-3 ${pad}`}>
+          <div className={`flex flex-col gap-2 pt-2.5 pb-3 ${pad}`}>
             {chatting && <QuickChips onAsk={(q) => ask(q)} disabled={blocked} />}
             <Composer busy={chat.busy} waitSeconds={waitSeconds} onSend={(q) => ask(q)} onStop={stop} />
             <span className="text-center text-xs text-muted">Bản dùng thử. Hãy đối chiếu với thông báo chính thức của nhà trường.</span>
