@@ -25,6 +25,7 @@ sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "scripts")]
 from app.core.config import get_settings  # noqa: E402
 from app.core.llm import get_llm  # noqa: E402
 from app.graph.synthesizer import (  # noqa: E402
+    ASSUMPTION_REMINDER,
     SYNTH_MAX_TOKENS,
     SYNTH_TEMPERATURE,
     build_messages,
@@ -32,10 +33,9 @@ from app.graph.synthesizer import (  # noqa: E402
 
 CASES = ROOT / "backend" / "tests" / "eval" / "synth_cases.csv"
 PRICE_IN, PRICE_CACHED, PRICE_OUT = 0.15, 0.075, 0.60          # USD / 1M token, gpt-4o-mini (nhu eval_synth.py)
-REMINDER_C = ("Trước khi viết: xác định các giả định mà câu hỏi đặt ra (về tiêu chí, đối tượng, thời điểm) và đối "
-              "chiếu từng giả định với đúng câu chữ trong đoạn văn bản. Nếu văn bản quy định khác hoặc không nhắc "
-              "tới, nói rõ điều đó ở câu ĐẦU, rồi trả lời theo đúng văn bản: giữ nguyên điều kiện, nêu đủ các "
-              "trường hợp liên quan.")
+# Tu 2026-11-30 build_messages tu them loi nhac nay cho luot dung van ban (da dua vao code that). A, B phai BO no ra
+# de lap lai dung thi nghiem goc; C them vao.
+REMINDER_C = ASSUMPTION_REMINDER
 
 
 def only_right_chunk(payload: dict, trace: dict, right: set[str]) -> dict:
@@ -54,7 +54,8 @@ def only_right_chunk(payload: dict, trace: dict, right: set[str]) -> dict:
 
 
 async def one(client, model, payload, extra):
-    msgs = build_messages(payload) + ([{"role": "user", "content": extra}] if extra else [])
+    msgs = [m for m in build_messages(payload) if m["content"] != ASSUMPTION_REMINDER]
+    msgs += [{"role": "user", "content": extra}] if extra else []
     r = await client.chat.completions.create(model=model, temperature=SYNTH_TEMPERATURE, max_tokens=SYNTH_MAX_TOKENS,
                                              messages=msgs)
     u = r.usage

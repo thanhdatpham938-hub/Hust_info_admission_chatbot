@@ -261,6 +261,20 @@ def system_prompt() -> str:
 
 
 LANGUAGE_REMINDER = {"en": "Write the answer in ENGLISH.", "vi": "Viết câu trả lời bằng tiếng Việt."}
+# B03 (PLAN - Sua loi P0 (v1), thi nghiem 2026-11-30): model tra loi XUOI theo gia dinh cua cau hoi ("CPA toi thieu",
+# "muc 2 khi GPA duoi") du prompt he thong da co quy tac "Doc van ban 1". Dat thanh tin nhan CUOI, viet CHUNG (khong
+# nhac rieng ca nao) thi S12, S31 dinh chinh dung 5/5 (truoc 0-1/5). Chi luot co doan van ban: cau bang so khong can.
+ASSUMPTION_REMINDER = ("Trước khi viết: xác định các giả định mà câu hỏi đặt ra (về tiêu chí, đối tượng, thời điểm) "
+                       "và đối chiếu từng giả định với đúng câu chữ trong đoạn văn bản. Nếu văn bản quy định khác hoặc "
+                       "không nhắc tới, nói rõ điều đó ở câu ĐẦU, rồi trả lời theo đúng văn bản: giữ nguyên điều kiện, "
+                       "nêu đủ các trường hợp liên quan.")
+# TAT (anh chon 2026-11-30): do 41 cau co loi nhac thi 18/22 cau van ban mo dau "Cau hoi de cap..." ke ca khi gia
+# dinh khong sai, dai +25% (PLAN Sua loi P0 muc 12). Giu code + test de dot B03 rieng sua cau chu roi bat lai.
+ASSUMPTION_REMINDER_ON = False
+
+
+def _uses_text(payload: dict) -> bool:
+    return any(item.get("chunks") for item in payload.get("evidence") or [])
 
 
 def build_messages(payload: dict, issues: list[str] | None = None) -> list[dict]:
@@ -268,6 +282,8 @@ def build_messages(payload: dict, issues: list[str] | None = None) -> list[dict]
     reminder = LANGUAGE_REMINDER["en" if payload.get("language") == "en" else "vi"]
     msgs = [{"role": "system", "content": system_prompt()},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False) + "\n\n" + reminder}]
+    if ASSUMPTION_REMINDER_ON and _uses_text(payload):
+        msgs.append({"role": "user", "content": ASSUMPTION_REMINDER})
     if issues:
         msgs.append({"role": "user", "content": "Câu trả lời trước có lỗi, hãy viết lại và sửa đúng các lỗi sau:\n- "
                                                 + "\n- ".join(issues)})

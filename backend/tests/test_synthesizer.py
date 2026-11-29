@@ -336,6 +336,37 @@ def test_b02_so_ep_trong_cau_hoi_van_khong_duoc_phep_khi_khong_phai_cum_da_nhan_
     assert any("15,5" in i for i in verify("Điểm chuẩn P0 năm 2025 là 15,5 [1].", ev)[1])
 
 
+# ---------------------------------------------------------------- B03 (PLAN - Sua loi P0 (v1), sau buoc 3)
+def test_b03_loi_nhac_mac_dinh_tat():
+    """Anh chon 2026-11-30: tat loi nhac C (do 41 cau: 18/22 cau van ban mo dau "Cau hoi de cap..."), merge phan
+    da chac chan tot; B03 lam dot rieng."""
+    from app.graph import synthesizer as S
+    ev = build_evidence("CPA tối thiểu?", "REGULATION_QUERY", "vi", None, [RAG_CALL], [rag_result()])
+    assert S.ASSUMPTION_REMINDER_ON is False
+    assert all(m["content"] != S.ASSUMPTION_REMINDER for m in S.build_messages(ev["payload"]))
+
+
+def test_b03_bat_loi_nhac_thi_them_o_tin_nhan_cuoi_luot_dung_van_ban(monkeypatch):
+    """Thi nghiem 2026-11-30: quy tac "van ban khac gia dinh cau hoi -> noi o cau dau" co san trong prompt he thong
+    nhung bi bo qua; dat thanh tin nhan cuoi thi S12, S31 dinh chinh dung 5/5."""
+    from app.graph import synthesizer as S
+    from app.graph.synthesizer import ASSUMPTION_REMINDER, build_messages
+    monkeypatch.setattr(S, "ASSUMPTION_REMINDER_ON", True)
+    ev = build_evidence("CPA tối thiểu?", "REGULATION_QUERY", "vi", None, [RAG_CALL], [rag_result()])
+    msgs = build_messages(ev["payload"])
+    assert msgs[-1] == {"role": "user", "content": ASSUMPTION_REMINDER}
+    rewrite = build_messages(ev["payload"], ["lỗi X"])            # viet lai: loi nhac van co, danh sach loi o cuoi
+    assert {"role": "user", "content": ASSUMPTION_REMINDER} in rewrite and "lỗi X" in rewrite[-1]["content"]
+
+
+def test_b03_luot_chi_co_bang_so_khong_them_loi_nhac(monkeypatch):
+    from app.graph import synthesizer as S
+    from app.graph.synthesizer import ASSUMPTION_REMINDER, build_messages
+    monkeypatch.setattr(S, "ASSUMPTION_REMINDER_ON", True)
+    ev = build_evidence("Điểm IT1?", "ADMISSION_QUERY", "vi", None, [CALL], [t1_result()])
+    assert all(m["content"] != ASSUMPTION_REMINDER for m in build_messages(ev["payload"]))
+
+
 # ---------------------------------------------------------------- loi code-review 2026-11-26
 def test_review1_hai_doan_chung_id_khong_mat_so_cua_doan_dau():
     """Hai doan cung url + vi tri -> cung [n]; so cua ca hai doan deu duoc phep (truoc: doan sau ghi de)."""
