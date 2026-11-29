@@ -1,6 +1,6 @@
 # memory.md — Đúc kết để tiếp tục ở session mới
 
-> **Session mới: đọc file này trước khi làm bất cứ việc gì.** Cập nhật lần cuối: 2026-11-26 (mục 2b là trạng thái Tuần 4 mới nhất, kèm 2c tối ưu Router; mục 2 bên dưới còn số liệu cũ của 2026-10-06).
+> **Session mới: đọc file này trước khi làm bất cứ việc gì.** Cập nhật lần cuối: 2026-11-28 (mục 2e là trạng thái mới nhất: frontend; 2d API; 2b Tuần 4, 2c tối ưu Router; mục 2 bên dưới còn số liệu cũ của 2026-10-06).
 > Chi tiết và lý do của từng quyết định nằm trong các file `docs/PLAN - *.md` (mỗi quyết định có dòng "Vì sao"). File này chỉ là bản đồ.
 
 ## 1. Dự án
@@ -25,8 +25,9 @@ Yêu cầu sản phẩm: `docs/PRD.md` (lộ trình 6 tuần ở mục 20).
 | **Tuần 1 (Data Foundation)** | **Xong.** (Lệch "chưa phải PostgreSQL" đã khép 2026-10-06) | PRD mục 20 |
 | **Tuần 3 — bước 1: Backend + PostgreSQL** | **Xong 2026-10-06**: Postgres `127.0.0.1:5432` (container `hust-postgres`), `build_db.py --postgres`, `backend/app/core/config.py`, `backend/app/db/pool.py`, `pytest backend` 6/6. Ba quyết định mục 6 đi theo khuyến nghị (SQLite làm bước kiểm tra, không Alembic/ORM, async psycopg3) vì người dùng bảo "làm theo kế hoạch" | `docs/PLAN - Backend PostgreSQL (v1).md` (mục "Đã thực hiện") |
 | **Tuần 3 — Tools** | **Xong 2026-10-11**: Entity Resolution + 7 tool T1–T7, 281 test + 15 ca `rag`; AC2, AC8 100%; hit@5 RAG 88% | `PLAN - Tools (v1).md` và các PLAN T3–T7 |
-| **Tuần 4 — LangGraph** | **Đã code Router, StateGraph, Synthesizer, guardrails, đã đo và đang sửa lỗi** (nhánh `langgraph`, chưa commit). Xem mục 2b | `docs/PLAN - Tuan 4 LangGraph (v1).md` và các PLAN con |
-| API / Frontend | Chưa có code (`backend/app/api/` còn rỗng) | `docs/cautrucduan.md` |
+| **Tuần 4 — LangGraph** | **Xong** (nhánh `langgraph`, đã commit; người dùng chốt Tuần 4 với các hạn chế đã biết). Xem mục 2b, 2c | `docs/PLAN - Tuan 4 LangGraph (v1).md` và các PLAN con |
+| **API** | **Xong 2026-11-27** (nhánh `api`): 3 endpoint + SSE + checkpointer Postgres, chạy thử thật A8. Xem mục 2d | `docs/PLAN - API (v1).md` (mục 12 "Đã thực hiện") |
+| **Frontend** | **F0–F8 xong 2026-11-28, F8 chạy thật đạt** (nhánh `frontend`, tách từ `api`): Next.js 16 + Tailwind 4, 45 test Vitest. Xem mục 2e | `docs/PLAN - Frontend (v1).md` (mục 9 đã chốt, mục 10 "Đã thực hiện") |
 
 ## 2b. Tuần 4 — trạng thái 2026-10-21 (nhánh `langgraph`, CHƯA COMMIT)
 
@@ -58,6 +59,30 @@ Chi tiết và "Vì sao": `docs/PLAN - Toi uu Router (v1).md` (mục 9).
 - Người dùng bảo tạm bỏ qua tối ưu Synthesizer (ý tưởng còn treo: đường tắt không LLM cho câu số liệu đơn giản, stream).
 
 **Báo cáo chính:** `docs/ghi_chu/2026-10-21 - Bao cao sua loi Synthesizer.md` (kèm các PLAN: State và Context Rules, Router, StateGraph, Synthesizer, Sua loi sau chay thu Synthesizer).
+
+## 2d. API — 2026-11-27 (nhánh `api`, người dùng tự commit/push)
+
+Chi tiết, "Vì sao", sửa sau code-review: `docs/PLAN - API (v1).md` (mục 11 câu trả lời của người dùng, mục 12 "Đã thực hiện").
+- **Kiến trúc:** `app/graph/run.py` `run_turn()` phát sự kiện, dùng chung cho cả 2 endpoint chat. `app/api/main.py` `create_app(runtime_factory)`: `POST /api/chat`, `POST /api/chat/stream` (SSE), `GET /api/health`. `app/runtime.py` mở pool, `ToolContext`, checkpointer, graph một lần. Chạy: `python backend/run.py`.
+- **Sự kiện SSE:** `meta` → `status` (routing / searching / writing / checking) → `token` (chỉ câu chỉ dùng văn bản) / `replace` (bản đã stream bị loại) → `final` (luôn mang cả câu chốt + trích dẫn + `clarification`) → `done`; lỗi ngoài graph → `error` → `done`.
+- **Người dùng đã chốt (plan API mục 11):** Q1 giữ đệm câu số liệu + thêm `status`; Q2 gộp `citations` vào `final`; Q3 `thread_id` là UUID, frontend tạo, server tạo hộ nếu thiếu; Q4 hai câu cùng lúc trên một thread → 409; Q5 **Langfuse dời Tuần 6** (khi làm: che SĐT/email/CCCD, giữ số); Q6 N12 làm plan riêng; Q7 giới hạn cả lượt 60 s; Q8 health không gọi OpenAI.
+- **Mã HTTP:** bot từ chối / hỏi lại / lỗi DB-LLM vẫn 200 (lỗi ở `metadata.error_code`); 422 `INVALID_REQUEST`, 409 `THREAD_BUSY`, 429 `RATE_LIMITED` (20 câu/phút/IP, có `Retry-After`), 500 `INTERNAL_ERROR` (câu xin lỗi song ngữ, không lộ chi tiết).
+- **Checkpointer:** Postgres schema `langgraph`, pool riêng ghi được; `durability="exit"` (ghi một lần khi lượt kết thúc); `start_turn` bỏ câu hỏi treo của lượt bị dứt giữa chừng.
+- **Đo:** `pytest backend` **607 passed**. Chạy thử thật A8 (1 lần, khoảng 0,015 USD): 7 lượt 0 lỗi, nhớ ngữ cảnh sau khi bật lại server; TTFT văn bản 7,5 s, số liệu 6–11 s (**chưa đạt** 4 s). Báo cáo: `docs/ghi_chu/2026-11-27 - Chay thu API.md`.
+- **Còn treo (không chặn frontend):** lượt đầu sau khi bật server chậm thêm khoảng 3 s (chưa rõ nguyên nhân, tìm trước khi deploy); checkpoint khoảng 50 kB/lượt (lệnh dọn để Tuần 6); câu chữ Synthesizer (câu thừa về "điểm tính theo quy tắc", câu tiếng Anh lặp ý); người dùng tự sửa câu chữ PRD 23 về quyền riêng tư.
+- **Đã sửa thêm (review):** `router_check.py` N16 — mã trong ngoặc chỉ nhận khi đi với đúng tên người dùng gõ; giá trị chỉ là "(MÃ)" không còn thành chuỗi rỗng. AC3 chưa đo lại.
+- **Việc tiếp theo:** viết `docs/PLAN - Frontend (v1).md` (Next.js App Router + TailwindCSS + react-markdown, PRD 8). Hỏi người dùng làm trên nhánh nào trước khi bắt đầu.
+
+## 2e. Frontend — 2026-11-28 (nhánh `frontend` tạo ở máy từ `api`, người dùng tự commit/push)
+
+Chi tiết, "Vì sao": `docs/PLAN - Frontend (v1).md` (mục 9 câu trả lời của người dùng, mục 10 "Đã thực hiện"). Bản mẫu giao diện: `frontend_demo/` (chỉ tham khảo, đã vào `.gitignore`).
+- **Kiến trúc** (`frontend/`): `lib/sse.ts` đọc SSE → `lib/chat.ts` reducer thuần (sự kiện → tin nhắn) → `components/ChatApp.tsx` ghép trang. `lib/api.ts` `streamChat()` đổi mọi lỗi HTTP/mạng thành sự kiện `error` + `done`. `lib/mockApi.ts` là một `fetch` giả trả SSE (đi qua đúng `streamChat` thật), số liệu lấy từ CSV thật. `lib/history.ts` lịch sử ở `localStorage` (tối đa 50, bỏ lượt chưa xong).
+- **Hành vi:** `final` luôn thay chữ đã stream; `[n]` thành link tới `citations[n].url`; URL trần chỉ hiện tên miền; thẻ lựa chọn chỉ bấm được ở tin bot cuối, bấm gửi `message = "<mã> – <tên>"` + `choice = <mã>`; nút Dừng (`AbortController`); 429 khoá ô nhập đếm ngược theo `Retry-After`.
+- **Bố cục:** < 860px 1 cột header đỏ + ngăn kéo lịch sử; 860–1179px thêm cột lịch sử; ≥ 1180px thêm cột thông tin (phạm vi dữ liệu, link `ts.hust.edu.vn`, `dataset_version` từ `/api/health`).
+- **Đo:** 45 test Vitest, lint/tsc/build sạch; ảnh Playwright 390/1024/1440 px 0 lỗi console.
+- **F8 chạy thật (1 lần, khoảng 0,015 USD):** 7 lượt qua giao diện, 0 lỗi; số khớp CSV; hỏi lại → bấm thẻ không gọi Router; tải lại trang, mở hội thoại cũ, backend vẫn nhớ IT1. Dòng trạng thái hiện ≤ 0,1 s; chữ đầu: lượt đầu 13,7 s, văn bản 10,4 s, số liệu 4–6 s, hỏi lại 2,6 s. Backend chạy cổng **8765** vì 8000 bị container `p-067-backend-1` (dự án khác) chiếm. 5 thread thử còn trong checkpointer (lệnh xoá bị chặn, người dùng tự quyết).
+- **Sửa sau code-review (2026-11-28, 10 lỗi):** frontend 60 test, backend 609 passed. Backend: CORS `expose_headers=["Retry-After"]`; `clarification.prompt` = câu hỏi lại không kèm danh sách (`templates.clarify_prompt`) → frontend hiện `prompt` + thẻ có số thứ tự (phương án C người dùng chọn). Frontend: link sai dạng không vỡ trang, chặn gửi khi 429 ở mọi nút, lịch sử không nhảy khi chỉ mở xem, không lưu lượt bấm Dừng, Thử lại gửi lại `choice`, chỉ tự cuộn khi ở cuối, SSE chịu `\r\n`, `ServerState` cho `/api/health`. Chi tiết: plan Frontend mục 10.
+- **Còn treo:** câu thừa "Chưa có thông tin về chỉ tiêu ngành TE1 năm 2025" khi bấm thẻ (Synthesizer, CSV có chỉ tiêu tổng ngành); chưa có test Playwright trong bộ test; lịch sử chưa có endpoint backend; hotline chờ N12.
 
 Sơ đồ ER (hiện trạng CSV + mô hình đích): https://claude.ai/artifact/GVonC7WEHGSsyN8nToHprG (trang riêng tư của người dùng). Bản mermaid cũng nằm trong `PLAN - Data Linking (v1).md` mục 1 và 2.4.
 
@@ -111,7 +136,8 @@ python scripts/normalize_csv_meta.py
 python scripts/normalize_chunks.py ; python scripts/validate_metadata.py     # 0 lỗi
 python scripts/validate_aliases.py                                          # 0 lỗi, 0 cảnh báo (dùng resolver backend)
 python scripts/build_db.py --postgres ; python scripts/validate_links.py    # 0 lỗi; Postgres khớp SQLite
-pytest backend                                                              # 529 passed (bỏ qua ca llm, rag; cần Docker)
+pytest backend                                                              # 607 passed (2026-11-27; bỏ qua ca llm, rag; cần Docker)
+python backend/run.py [--port 8000]                                         # server API; /api/health không tốn tiền, /api/chat gọi OpenAI
 # Tuần 4 — TỐN TIỀN API, chỉ chạy khi người dùng bảo (mỗi lệnh 1 lần):
 python scripts/eval_router.py --raw "data/cache/raw_<ngay>.json"            # ≈ 0,17 USD khi gọi thật cả bộ; có cache
 python scripts/eval_synth.py                                                # ≈ 0,05 USD, 41 câu
@@ -119,6 +145,11 @@ python scripts/set_bac_dao_tao.py                                           # mi
 pytest backend -m rag                                                       # 15 passed (gọi API embedding, tốn phí nhỏ)
 docker compose run --rm ingest python scripts/embed_chunks.py --recreate    # chỉ khi chunk đổi
 docker compose run --rm ingest python scripts/search_chunks.py --eval
+
+# Frontend (cd frontend; chép .env.local.example thành .env.local)
+npm run dev                  # http://localhost:3000, mặc định NEXT_PUBLIC_API_MODE=mock (không tốn tiền)
+npm run test ; npm run lint ; npm run build
+# live: NEXT_PUBLIC_API_MODE=live, NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 (biến NEXT_PUBLIC_* nhúng lúc build) — TỐN TIỀN mỗi câu
 ```
 
 Kết quả chuẩn hiện tại: `validate_metadata` 0 lỗi 0 cảnh báo · `validate_aliases` 0/0 · `validate_links` 0 lỗi 7 cảnh báo (khoảng trống mục 3.6) · `validate_admission_csv` 0 lỗi 1 cảnh báo cũ (FL2/ĐGTD lệch 18 điểm).
@@ -137,6 +168,7 @@ Kết quả chuẩn hiện tại: `validate_metadata` 0 lỗi 0 cảnh báo · `
 - Cột môn chính lấy từ tuyensinh247 (`main_subject_status = third_party`): **không** đưa vào danh sách nguồn, chatbot **không** trích dẫn.
 - "Đáp án mong đợi" trong bộ 120 câu chỉ để tham khảo, không dùng để chấm.
 - Tuần 4 (2026-10-21): nhánh **`langgraph`**. Nguyên tắc: **việc gì code làm được thì để code làm, LLM chỉ làm phần hiểu ngôn ngữ**; không thêm quy tắc riêng từng lỗi vào prompt Router (prompt đã ~10.300 token). Hotline/mức tin cậy do code ghép, không để LLM tự viết. Chỉ tiêu dữ liệu chỉ có tổng ngành: phải nói rõ "không tìm thấy chỉ tiêu theo phương thức" rồi mới nêu tổng. S07: chỉ trả lời theo tín chỉ. Chấp nhận lỗi suy diễn trên văn bản là hạn chế đã biết (N7).
+- **Frontend (2026-11-28, plan Frontend mục 9):** gọi thẳng FastAPI (không proxy Next); mock là mặc định khi phát triển; giữ khối "Nguồn" trong `answer`, `[n]` thành link (không tách thẻ); bảng cuộn ngang trên di động; cột phải chỉ có phạm vi dữ liệu + `ts.hust.edu.vn` + phiên bản dữ liệu, **không viết cứng lịch thi/ngày/địa chỉ** (dữ liệu không có); giao diện chỉ tiếng Việt; lịch sử làm giả bằng `localStorage`, backend để sau; câu trả lời thường hiện bằng markdown, **chỉ** câu hỏi lại mới dựng thẻ (từ `clarification.choices`); không xét bản quyền logo/linh vật; nhánh `frontend`. Danh sách lựa chọn khi hỏi lại: **phương án C** (backend gửi `clarification.prompt`, frontend hiện prompt + thẻ, không tự cắt chữ).
 - Làm việc trên nhánh **`tool`** từ Tuần 3 (trước đó `embedding_data`; có thêm `main`, `develop`). Không tạo nhánh mới khi chưa hỏi.
 
 ## 7. Cách làm việc với người dùng
@@ -174,3 +206,14 @@ Kết quả chuẩn hiện tại: `validate_metadata` 0 lỗi 0 cảnh báo · `
 - **Đừng bỏ ví dụ `rag_search` tiếng Việt khỏi prompt Router** (đo 2026-11-25): bỏ #6 ("Sinh viên bị đình chỉ học tập trong trường hợp nào?") thì 5 câu `rag_search` tiếng Việt chọn sai topic, AC3 95,9% → 93,3%. Bớt ví dụ thì giữ mỗi tool, mỗi nhánh ít nhất một mẫu (`test_vi_du_phu_moi_tool_va_moi_nhanh_dac_biet`).
 - **Regex chặn injection dễ chặn nhầm câu hợp lệ** ("nói rằng … số", "quên … dữ liệu"): bộ 215 câu không có câu dạng này. Thêm mẫu mới thì thêm cả ca `False` vào `test_chot_chan_injection`.
 - Cache `eval_router.py` có khoá gồm ngày "Hôm nay" trong prompt → khác ngày là trượt cache; muốn dùng lại thì truyền `--today` cố định.
+- **API (2026-11-27):** `httpx.ASGITransport` **không** tự chạy lifespan FastAPI → test bọc `app.router.lifespan_context(app)`.
+- **Stream token khi gọi thẳng SDK `openai`:** dùng `get_stream_writer()` trong node + `astream(stream_mode=["custom", "values"])`. `stream_mode="messages"` chỉ bắt được model langchain. Gọi node ngoài graph thì `get_stream_writer()` báo `RuntimeError` (`events.emit` đã bỏ qua).
+- **`asyncio.timeout` không được bọc qua `yield` trong async generator:** hết giờ lúc bên nhận (Starlette đang gửi) đang bận thì task bị huỷ bên ngoài generator → `CancelledError`, luồng SSE đứt. Dùng `with_deadline()` (`app/api/main.py`).
+- **Checkpointer:** `AsyncPostgresSaver` cần `autocommit=True`, `row_factory=dict_row`, `prepare_threshold=0`. Trong psycopg, `0` là chuẩn bị câu lệnh ngay lần đầu, `None` mới là tắt → deploy sau PgBouncer chế độ transaction thì đổi `None`. LangGraph mặc định ghi checkpoint sau **mỗi bước**; lượt **lỗi** vẫn được lưu kể cả với `durability="exit"`.
+- **`.gitignore` bỏ qua `docs/PLAN*.md`, `docs/ghi_chu/`, `.claude/CLAUDE.md`:** sửa các file này không cần commit (đừng đưa vào lệnh `git add`).
+- Khởi tạo `AsyncOpenAI` khi thiếu key báo lỗi ngay → đừng để health hay việc không cần OpenAI tạo `Retriever` (Retriever tạo kèm client OpenAI).
+- **Tailwind 4: style ngoài `@layer` đè class utility** (2026-11-28): `a { color }` để trần trong `globals.css` làm nút link `bg-brand text-white` thành chữ đỏ trên nền đỏ. Style nền phải nằm trong `@layer base`.
+- **Next 16 bật `cacheComponents`:** gọi `crypto.randomUUID()`, `Date.now()`, `localStorage` lúc render (kể cả client component, vì vẫn prerender) làm build lỗi → chỉ gọi trong `useEffect`/handler. Đọc `frontend/node_modules/next/dist/docs/` trước khi viết code Next (bản mới đổi API, xem `frontend/AGENTS.md`).
+- **Khối "Nguồn" và câu hỏi lại của backend xuống dòng bằng một `\n`**: markdown chuẩn dồn thành một đoạn → frontend dùng `remark-breaks`.
+- Vitest 5 cần `@types/node` ≥ 22 (mẫu create-next-app ghim ^20 → npm ERESOLVE).
+- Python Playwright trên máy đòi bản Chromium mới hơn bản đã cài: chụp ảnh bằng `chromium.launch(executable_path=".../ms-playwright/chromium-1234/chrome-win64/chrome.exe")`, không cần tải thêm.
