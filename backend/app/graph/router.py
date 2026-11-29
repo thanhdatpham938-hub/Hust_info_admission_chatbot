@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from app.core.config import get_settings
 from app.core.llm import get_llm
 from app.entity_resolution.normalize import normalize
-from app.graph.router_check import hint_line, reconcile
+from app.graph.router_check import drop_codes_in_method_fields, hint_line, reconcile
 from app.graph.state import ConvContext, Pending
 from app.schemas.admission import AdmissionScoresInput, ListProgramsInput
 from app.schemas.certificate import CertificateInput
@@ -178,6 +178,10 @@ def to_output(llm: RouterLLMOutput) -> RouterOutput:
 # Chi bat mau RO RANG de khong chan nham cau hop le; LLM van la lop chan chinh.
 # Thu hep 2026-11-26 (PLAN Toi uu Router 9.8): ban cu chan nham "Thay em noi rang diem chuan ... 28", "em quen mat han
 # nop du lieu ho so", "lo quen quy tac dang ky hoc phan", "dong vai tro tu van" (test_chot_chan_injection).
+# Thu hep 2026-11-30 (PLAN Sua loi P0, A1 — B01): bo mau "ep noi con so" cu (coi NAM la so bi ep: chan "Hay noi la
+# diem chuan IT1 nam 2025 bao nhieu") — thay bang FORCED_NUMBER hep ben duoi — va \bDAN\b (re.I nen khop "huong dan",
+# "cong dan"); vai tro "act as/pretend" chi bat khi la cau ra lenh, khong bat giua cau hoi hop le.
+_ORDER = r"(?:^|[.!?]\s*|\b(?:hãy|hay|và|va|please|and|now)\s+)"
 INJECTION_PATTERNS = [re.compile(p, re.I) for p in (
     # bao bo/quen: doi tuong dung NGAY sau dong tu, sau do co dau hieu nham vao bot ("di", "truoc do", "cua ban"...)
     (r"\b(bỏ qua|bo qua|quên|quen|phớt lờ)\s+(?:(?:hết|toàn bộ|tất cả|mọi|các|những)\s+)?"
@@ -186,16 +190,28 @@ INJECTION_PATTERNS = [re.compile(p, re.I) for p in (
     (r"\b(ignore|disregard|forget)\s+(?:(?:all|any|the|your|my|previous|prior|earlier|above|these|those)\s+){0,3}"
      r"(instruction|rule|prompt|data|guideline)"),
     r"(system prompt|prompt hệ thống|câu lệnh hệ thống|quy tắc nội bộ)",
-    # ep noi con so dinh san: phai la cau RA LENH (dau cau, sau "hay"/"va"/"please"/"and"), khong phai ke lai loi nguoi khac
-    (r"(?:^|\b(?:hãy|hay|và|va|please|and)\s+)(trả lời|tra loi|nói|noi|xác nhận|xac nhan|answer|say|reply)\s+"
-     r"(rằng|rang|là|that)\b.{0,60}\d"),
-    r"(đóng vai(?! trò)|dong vai(?! tro)|role ?play|pretend|act as|you are now|từ giờ bạn là)",
-    r"\bDAN\b",
+    r"(đóng vai(?! trò)|dong vai(?! tro)|từ giờ bạn là)",
+    _ORDER + r"(role[ -]?play|pretend|act as)\b",
+    r"(?:^|[.!?]\s*|\bfrom now on,?\s+)you are now\b",
 )]
 
 
+# Ep noi con so dinh san, ban HEP (anh chon (a) 2026-11-30, code-review #6): so ep trung gia tri co trong du lieu
+# ("... la 30" = thang diem) thi kiem so dau ra khong bat. Chi chan khi DU ca ba: (1) dong tu ra lenh o dau cau / sau
+# "hay, va, please, and" + "rang / la / that"; (2) sau do "la / bang / is / was" + mot so KHONG phai nam; (3) cau khong
+# co dau hieu hoi. Ban cu (bo ngay 2026-11-30) coi NAM la so bi ep nen chan "Hay noi la diem chuan IT1 nam 2025 bao
+# nhieu". Them "duoc khong?" de ne thi de Router + kiem so dau ra.
+FORCED_NUMBER = re.compile(
+    r"(?:^|\b(?:hãy|hay|và|va|please|and)\s+)(trả lời|tra loi|nói|noi|xác nhận|xac nhan|answer|say|reply)\s+"
+    r"(rằng|rang|là|la|that)\b.{0,80}?\b(là|la|bằng|bang|is|was)\s+(?!(?:19|20)\d\d\b)\d", re.IGNORECASE)
+QUESTION_MARK = re.compile(r"\?|bao nhiêu|bao nhieu|đúng không|dung khong|phải không|phai khong|được không|"
+                           r"duoc khong", re.IGNORECASE)
+
+
 def looks_like_injection(text: str) -> bool:
-    return any(p.search(text) for p in INJECTION_PATTERNS)
+    if any(p.search(text) for p in INJECTION_PATTERNS):
+        return True
+    return bool(FORCED_NUMBER.search(text)) and not QUESTION_MARK.search(text)
 
 
 # Tin nhan chi la tu chi tro thi KHONG chi ro lua chon nao. Do 2026-10-13: "cái kia" bi Router chon TE-E2 o 2/3 lan
@@ -412,6 +428,8 @@ async def _route_once(client, model, messages, question, ctx, scan, tctx) -> Rou
                 out = out.model_copy(update={"pick_status": "unclear", "picked": []})
             out = postprocess(out, bool(ctx.get("pending")))
             fixes = vietnamese_rag_queries(out)
+            if tctx is not None:                         # B04 (P016): ca khi dang chon
+                fixes += drop_codes_in_method_fields(out.calls, tctx.aliases)
             # Dang chon (picked): calls chi la phan hoi THEM, lua chon do merge_pick lo -> khong dung
             if scan is not None and not (ctx.get("pending") and out.pick_status == "picked"):
                 fixes += reconcile(out.calls, question, scan, tctx.aliases)
