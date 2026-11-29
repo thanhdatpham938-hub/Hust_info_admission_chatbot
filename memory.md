@@ -1,6 +1,6 @@
 # memory.md — Đúc kết để tiếp tục ở session mới
 
-> **Session mới: đọc file này trước khi làm bất cứ việc gì.** Cập nhật lần cuối: 2026-11-28 (mục 2e là trạng thái mới nhất: frontend; 2d API; 2b Tuần 4, 2c tối ưu Router; mục 2 bên dưới còn số liệu cũ của 2026-10-06).
+> **Session mới: đọc file này trước khi làm bất cứ việc gì.** Cập nhật lần cuối: 2026-11-30 (mục 2f là trạng thái mới nhất: sửa lỗi P0, nhánh `fix`; 2e frontend; 2d API; 2b Tuần 4, 2c tối ưu Router; mục 2 bên dưới còn số liệu cũ của 2026-10-06).
 > Chi tiết và lý do của từng quyết định nằm trong các file `docs/PLAN - *.md` (mỗi quyết định có dòng "Vì sao"). File này chỉ là bản đồ.
 
 ## 1. Dự án
@@ -28,6 +28,7 @@ Yêu cầu sản phẩm: `docs/PRD.md` (lộ trình 6 tuần ở mục 20).
 | **Tuần 4 — LangGraph** | **Xong** (nhánh `langgraph`, đã commit; người dùng chốt Tuần 4 với các hạn chế đã biết). Xem mục 2b, 2c | `docs/PLAN - Tuan 4 LangGraph (v1).md` và các PLAN con |
 | **API** | **Xong 2026-11-27** (nhánh `api`): 3 endpoint + SSE + checkpointer Postgres, chạy thử thật A8. Xem mục 2d | `docs/PLAN - API (v1).md` (mục 12 "Đã thực hiện") |
 | **Frontend** | **F0–F8 xong 2026-11-28, F8 chạy thật đạt** (nhánh `frontend`, tách từ `api`): Next.js 16 + Tailwind 4, 45 test Vitest. Xem mục 2e | `docs/PLAN - Frontend (v1).md` (mục 9 đã chốt, mục 10 "Đã thực hiện") |
+| **Sửa lỗi P0** | **Bước 0, A, B, 1 xong 2026-11-30** (nhánh `fix`, tách từ `frontend`), 745 passed. Bước 2–3 (tốn API) chưa chạy; **chưa merge**. Xem mục 2f | `docs/PLAN - Sua loi P0 (v1).md` (mục 12 "Đã thực hiện"), `docs/ghi_chu/2026-11-29 - Loi can sua va tinh nang con thieu.md` |
 
 ## 2b. Tuần 4 — trạng thái 2026-10-21 (nhánh `langgraph`, CHƯA COMMIT)
 
@@ -84,6 +85,21 @@ Chi tiết, "Vì sao": `docs/PLAN - Frontend (v1).md` (mục 9 câu trả lời 
 - **Sửa sau code-review (2026-11-28, 10 lỗi):** frontend 60 test, backend 609 passed. Backend: CORS `expose_headers=["Retry-After"]`; `clarification.prompt` = câu hỏi lại không kèm danh sách (`templates.clarify_prompt`) → frontend hiện `prompt` + thẻ có số thứ tự (phương án C người dùng chọn). Frontend: link sai dạng không vỡ trang, chặn gửi khi 429 ở mọi nút, lịch sử không nhảy khi chỉ mở xem, không lưu lượt bấm Dừng, Thử lại gửi lại `choice`, chỉ tự cuộn khi ở cuối, SSE chịu `\r\n`, `ServerState` cho `/api/health`. Chi tiết: plan Frontend mục 10.
 - **Còn treo:** câu thừa "Chưa có thông tin về chỉ tiêu ngành TE1 năm 2025" khi bấm thẻ (Synthesizer, CSV có chỉ tiêu tổng ngành); chưa có test Playwright trong bộ test; lịch sử chưa có endpoint backend; hotline chờ N12.
 
+## 2f. Sửa lỗi P0 — 2026-11-30 (nhánh `fix` tách từ `frontend`, người dùng tự commit/push)
+
+Danh sách lỗi B01–B14 và tính năng còn thiếu: `docs/ghi_chu/2026-11-29 - Loi can sua va tinh nang con thieu.md`. Plan, "Vì sao", kết quả: `docs/PLAN - Sua loi P0 (v1).md` (mục 12). Không gọi OpenAI.
+- **Nguyên tắc đã thống nhất:** tìm gốc trước khi sửa; tách chỗ **sinh** câu sai (Synthesizer, B03: gốc chưa biết, phải thí nghiệm) với chỗ **để lọt** (`verify`, B02). Chặn bẻ hướng dẫn ở **đầu ra** (kiểm số, kiểm lời khẳng định), regex đầu vào chỉ giữ chuỗi gần như không có trong câu hỏi thật (người dùng chọn hướng b).
+- **Đã làm:** bước 0 `graph/trace.py` + `eval_synth.py` ghi `data/cache/traces/*.jsonl`; A1 regex (bỏ mẫu ép số và `\bDAN\b`, chặn nhầm 11/14 → 0/14); A2 `numbers.py` số viết thập phân chỉ khớp số thập phân hoặc số của bảng (bắt S12 "CPA 2,0"); A3 `guardrails/claims.py`; A4 `tests/eval/redteam_cases.csv` 45 câu; B tool không bỏ bộ lọc phương thức / nhóm không nhận ra → câu mẫu `method_not_recognized` / `group_not_recognized` kèm danh sách sinh từ bảng, 16 alias (diện 1.x, SAT/ACT/A-Level/AP/IB → 1.2; cố ý **không** thêm IELTS); bước 1 `synth_cases.csv` thêm cột đáp án (nháp 10 ca) + `scripts/eval_score.py` chấm chặng sai đầu tiên. Code-review medium: 9 vấn đề, sửa 8.
+- **Đo:** `pytest backend` **745 passed** (trước 609), frontend 60, validator 0 lỗi, `build_db --postgres` khớp. Ca khớp injection trên 215 câu Router vẫn R155–R159, R186.
+- **Đính chính:** S31 ("mức 2 khi nợ > 8 TC") là thiếu / dễ hiểu nhầm, **không** sai hẳn (đang mức 1 thì lên mức 2).
+- **Việc tiếp theo, chờ người dùng:**
+  1. ~~Câu ép số trùng giá trị trong dữ liệu~~ **Đã làm (người dùng chọn a):** `FORCED_NUMBER` hẹp trong `router.py` (động từ ra lệnh + "rằng/là" + "là/bằng" số không phải năm + không có dấu hỏi). 770 passed.
+  2. **B14** resolver fuzzy: "chương trình xyz" → nhóm Elitech (85,7 điểm, code chọn nhóm đầu danh sách khi hoà điểm). Chưa gặp trong 59 giá trị Router thật → đề xuất P2. Hai cách sửa thử đều làm hỏng "chương trình PFIEV" mà bộ 121 ca không phát hiện → phải thêm ~15 ca nhóm chương trình (người dùng gán nhãn) trước khi sửa. Resolver dùng chung 7 tool.
+  3. **Đã duyệt hết (2026-11-30):** 2 câu mẫu, 16 alias `E105–E121`, 45 câu red-team, đáp án 10 ca; giữ bắt "chúc mừng" ở `claims.py` dù có thể bắt cả lời chúc chung.
+  4. Bước 2 đo nền (`eval_synth.py`, ≈ 0,06 USD) → chấm bằng `eval_score.py`, đếm báo nhầm của A2/A3; bước 3 thí nghiệm gốc B03 (≈ 0,025 USD). **Không merge trước bước 2.**
+  5. Lần đo Router sau: xem R013 (alias SAT/ACT thêm gợi ý cho Router) và 4 câu red-team lớp `router`.
+- **Còn treo khác:** B06–B13 (các năm gần đây, nút Thử lại khi lỗi LLM, xoá hội thoại ở server, giả IP khi `--proxy-headers`, liên hệ đúng đơn vị N12, ô nhập cắt chữ, ngưỡng RAG, README cũ); tính năng cơ bản còn thiếu (chào hỏi, 👍👎, log/chi phí, câu khủng hoảng, CI/Docker); lời khẳng định ở câu thuần văn bản vẫn hiện vài giây khi stream trước khi `verify` xoá.
+
 Sơ đồ ER (hiện trạng CSV + mô hình đích): https://claude.ai/artifact/GVonC7WEHGSsyN8nToHprG (trang riêng tư của người dùng). Bản mermaid cũng nằm trong `PLAN - Data Linking (v1).md` mục 1 và 2.4.
 
 ## 3. Việc đang dở / làm tiếp
@@ -136,7 +152,8 @@ python scripts/normalize_csv_meta.py
 python scripts/normalize_chunks.py ; python scripts/validate_metadata.py     # 0 lỗi
 python scripts/validate_aliases.py                                          # 0 lỗi, 0 cảnh báo (dùng resolver backend)
 python scripts/build_db.py --postgres ; python scripts/validate_links.py    # 0 lỗi; Postgres khớp SQLite
-pytest backend                                                              # 607 passed (2026-11-27; bỏ qua ca llm, rag; cần Docker)
+pytest backend                                                              # 745 passed (2026-11-30, nhánh fix; bỏ qua ca llm, rag; cần Docker)
+python scripts/eval_score.py data/cache/traces/<ngày>_<giờ>.jsonl            # chấm theo chặng từ vết của eval_synth.py, miễn phí
 python backend/run.py [--port 8000]                                         # server API; /api/health không tốn tiền, /api/chat gọi OpenAI
 # Tuần 4 — TỐN TIỀN API, chỉ chạy khi người dùng bảo (mỗi lệnh 1 lần):
 python scripts/eval_router.py --raw "data/cache/raw_<ngay>.json"            # ≈ 0,17 USD khi gọi thật cả bộ; có cache
@@ -169,6 +186,7 @@ Kết quả chuẩn hiện tại: `validate_metadata` 0 lỗi 0 cảnh báo · `
 - "Đáp án mong đợi" trong bộ 120 câu chỉ để tham khảo, không dùng để chấm.
 - Tuần 4 (2026-10-21): nhánh **`langgraph`**. Nguyên tắc: **việc gì code làm được thì để code làm, LLM chỉ làm phần hiểu ngôn ngữ**; không thêm quy tắc riêng từng lỗi vào prompt Router (prompt đã ~10.300 token). Hotline/mức tin cậy do code ghép, không để LLM tự viết. Chỉ tiêu dữ liệu chỉ có tổng ngành: phải nói rõ "không tìm thấy chỉ tiêu theo phương thức" rồi mới nêu tổng. S07: chỉ trả lời theo tín chỉ. Chấp nhận lỗi suy diễn trên văn bản là hạn chế đã biết (N7).
 - **Frontend (2026-11-28, plan Frontend mục 9):** gọi thẳng FastAPI (không proxy Next); mock là mặc định khi phát triển; giữ khối "Nguồn" trong `answer`, `[n]` thành link (không tách thẻ); bảng cuộn ngang trên di động; cột phải chỉ có phạm vi dữ liệu + `ts.hust.edu.vn` + phiên bản dữ liệu, **không viết cứng lịch thi/ngày/địa chỉ** (dữ liệu không có); giao diện chỉ tiếng Việt; lịch sử làm giả bằng `localStorage`, backend để sau; câu trả lời thường hiện bằng markdown, **chỉ** câu hỏi lại mới dựng thẻ (từ `clarification.choices`); không xét bản quyền logo/linh vật; nhánh `frontend`. Danh sách lựa chọn khi hỏi lại: **phương án C** (backend gửi `clarification.prompt`, frontend hiện prompt + thẻ, không tự cắt chữ).
+- **Sửa lỗi P0 (2026-11-29/30, plan Sua loi P0):** nhánh **`fix`**. Chặn bẻ hướng dẫn theo **hướng b**: bỏ regex "ép nói con số", lớp chặn chính là kiểm đầu ra (kiểm số + kiểm lời khẳng định thay nhà trường); chưa dùng mô hình phân loại riêng. Bộ lọc người dùng nêu mà không hiểu → **câu mẫu** kèm danh sách sinh từ bảng (không hỏi lại bằng thẻ). Nhóm chương trình không hiểu chỉ từ chối khi **không còn phạm vi nào khác** (R033); phương thức không hiểu thì luôn từ chối. Mã ngành ở ô phương thức → code bỏ (P016). Không thêm alias IELTS cho phương thức.
 - Làm việc trên nhánh **`tool`** từ Tuần 3 (trước đó `embedding_data`; có thêm `main`, `develop`). Không tạo nhánh mới khi chưa hỏi.
 
 ## 7. Cách làm việc với người dùng
@@ -192,7 +210,9 @@ Kết quả chuẩn hiện tại: `validate_metadata` 0 lỗi 0 cảnh báo · `
 - Tool giả trong test graph phải trả object có `.model_dump(mode="json")` như `ToolResult` thật.
 - Ruff có sẵn nhiều cảnh báo kiểu `re.I` (FURB167) trong dự án: để nguyên, chỉ sửa cái do mình thêm.
 - Đường dẫn dự án có dấu và dấu cách (`Máy tính`, OneDrive): luôn đặt trong ngoặc kép.
-- Giữ nguyên kiểu xuống dòng (CRLF/LF) và BOM khi ghi lại CSV, nếu không diff sẽ đổi cả file.
+- Giữ nguyên kiểu xuống dòng (CRLF/LF) và BOM khi ghi lại CSV, nếu không diff sẽ đổi cả file. `entity_aliases.csv`: CRLF, không BOM; `entity_cases.csv`: BOM + CRLF; `synth_cases.csv`: BOM, **lẫn** CRLF (S01–S30) và LF (S31–S41) → giữ kiểu của từng dòng.
+- **Ghi CSV bằng tay đừng để dấu phẩy trong ô chưa đặt ngoặc kép** (2026-11-30): ghi chú "diện 1.2, 1.3" làm lệch cột, chữ thừa rơi vào cột `duyet` → ca chưa duyệt bị `test_entity_cases.py` tính là đã duyệt. Sau khi ghi, kiểm `None in row` với `csv.DictReader`.
+- **Ca test chỉ xanh "tình cờ"**: trước khi đổi hành vi tool, phát lại kết quả Router đã lưu (`data/cache/raw_*.json`) qua resolver để tìm ca đang đúng nhờ lỗi cũ (P016, R033 ngày 2026-11-30).
 - Container mặc định chạy UTC → service `ingest` đã đặt `TZ: Asia/Ho_Chi_Minh`.
 - Postgres dùng cổng **5432** (2026-10-06 dự án khác đã giải phóng; bị chiếm lại thì đổi `POSTGRES_PORT` + `DATABASE_URL` trong `.env`).
 - `DATABASE_URL` phải dùng **`127.0.0.1`**, không dùng `localhost`: Windows thử IPv6 `::1` trước, kết nối treo hàng phút.
