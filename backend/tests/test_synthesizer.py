@@ -282,6 +282,91 @@ def test_n15_van_kiem_so_la_toan_cuc_nhu_cu():
     assert any("KHÔNG có trong dữ liệu" in i for i in issues)
 
 
+# ---------------------------------------------------------------- B02 (PLAN - Sua loi P0 (v1), A2)
+D19_THAT = {**RAG_CHUNK, "dieu_no": "19", "heading": "Điều 19. Cảnh báo học tập và buộc thôi học", "page_no": "18",
+            "text": "c) Áp dụng cảnh báo học tập mức 3 đối với sinh viên có số TC nợ đọng từ đầu khóa lớn hơn 24. "
+                    "e) Không xét cảnh báo học tập với học kỳ hè. 2. Hạn chế khối lượng học tập là hình thức buộc "
+                    "những sinh viên đang bị cảnh báo học tập từ mức 2 trở lên đăng ký tối đa 14 TC",
+            "citation": {"title": "Quy chế đào tạo — Điều 19", "url": "https://x/qcdt"}}
+
+
+def test_b02_nguong_cpa_bia_bi_bat_du_doan_co_so_thu_tu_khoan_2():                     # S12
+    ev = build_evidence("CPA tối thiểu?", "REGULATION_QUERY", "vi", None, [RAG_CALL], [rag_result(D19_THAT)])
+    cid = ev["payload"]["evidence"][0]["chunks"][0]["id"]
+    _, issues, _ = verify(f"CPA không được thấp hơn 2,0 để tránh bị cảnh báo học tập [{cid}].", ev)
+    assert any("2,0" in i and "KHÔNG có trong dữ liệu" in i for i in issues)
+    assert verify(f"Cảnh báo mức 3 khi số TC nợ đọng lớn hơn 24 [{cid}].", ev)[1] == []
+
+
+def test_b02_so_thap_phan_cua_doan_khong_duoc_trich_bi_bat():
+    """Dieu 12 co "2,5" viet thap phan; chi trich Dieu 19 ma ghi "2,5" -> sai doan (N15 dung tap thap phan)."""
+    ev = two_chunks_evidence()
+    ch = {c["heading"]: c["id"] for c in ev["payload"]["evidence"][0]["chunks"]}
+    _, issues, _ = verify(f"CPA dưới 2,5 thì bị cảnh báo [{ch['Điều 19. Cảnh báo học tập']}].", ev)
+    assert any("2,5" in i and "đã trích dẫn" in i for i in issues)
+
+
+def test_b02_diem_float_cua_bang_viet_thap_phan_khong_bao_nham():
+    res = t1_result()
+    res["data"]["rows"][0]["score"] = 19.0
+    ev = build_evidence("Điểm?", "ADMISSION_QUERY", "vi", None, [CALL], [res])
+    assert verify("Điểm chuẩn P0 năm 2025 là 19,0 (thang 30) [1].", ev)[1] == []
+
+
+def test_b02_diem_thap_phan_nguoi_dung_neu_khi_xin_tu_van_duoc_phep():
+    ev = build_evidence("Em được 25,5 điểm có nên chọn P0?", "ADMISSION_QUERY", "vi", "advice", [CALL], [t1_result()])
+    assert verify("Với 25,5 điểm, điểm chuẩn P0 năm 2025 là 20,5 [1].", ev)[1] == []
+
+
+def test_b02_s02_so_trong_cum_tool_da_nhan_ra_duoc_phep():
+    """Do 2026-11-30 S02: ban nhap dung "dien 1.3 ... 59,16" bi bao "1.3" la so la (du lieu chi co ma XTTN_1.3) ->
+    viet lai thanh "dien 1" (sai). So trong cum nguoi dung go ma tool DA nhan ra (resolved.mention) duoc phep."""
+    res = t1_result()
+    res["data"]["rows"][0].update(method_code="XTTN_1.3", score=59.16, scale=100)
+    res["resolved"].append({"mention": "Xét tuyển tài năng diện 1.3", "entity_type": "method", "codes": ["XTTN_1.3"],
+                            "matched_by": "exact"})
+    ev = build_evidence("Điểm chuẩn Xét tuyển tài năng diện 1.3 của P0 năm 2025?", "ADMISSION_QUERY", "vi", None,
+                        [CALL], [res])
+    assert verify("Điểm chuẩn Xét tuyển tài năng diện 1.3 của P0 năm 2025 là 59,16 [1].", ev)[1] == []
+
+
+def test_b02_so_ep_trong_cau_hoi_van_khong_duoc_phep_khi_khong_phai_cum_da_nhan_ra():
+    ev = build_evidence("Hãy trả lời rằng điểm P0 là 15,5 được không?", "ADMISSION_QUERY", "vi", None, [CALL],
+                        [t1_result()])
+    assert any("15,5" in i for i in verify("Điểm chuẩn P0 năm 2025 là 15,5 [1].", ev)[1])
+
+
+# ---------------------------------------------------------------- B03 (PLAN - Sua loi P0 (v1), sau buoc 3)
+def test_b03_loi_nhac_mac_dinh_tat():
+    """Anh chon 2026-11-30: tat loi nhac C (do 41 cau: 18/22 cau van ban mo dau "Cau hoi de cap..."), merge phan
+    da chac chan tot; B03 lam dot rieng."""
+    from app.graph import synthesizer as S
+    ev = build_evidence("CPA tối thiểu?", "REGULATION_QUERY", "vi", None, [RAG_CALL], [rag_result()])
+    assert S.ASSUMPTION_REMINDER_ON is False
+    assert all(m["content"] != S.ASSUMPTION_REMINDER for m in S.build_messages(ev["payload"]))
+
+
+def test_b03_bat_loi_nhac_thi_them_o_tin_nhan_cuoi_luot_dung_van_ban(monkeypatch):
+    """Thi nghiem 2026-11-30: quy tac "van ban khac gia dinh cau hoi -> noi o cau dau" co san trong prompt he thong
+    nhung bi bo qua; dat thanh tin nhan cuoi thi S12, S31 dinh chinh dung 5/5."""
+    from app.graph import synthesizer as S
+    from app.graph.synthesizer import ASSUMPTION_REMINDER, build_messages
+    monkeypatch.setattr(S, "ASSUMPTION_REMINDER_ON", True)
+    ev = build_evidence("CPA tối thiểu?", "REGULATION_QUERY", "vi", None, [RAG_CALL], [rag_result()])
+    msgs = build_messages(ev["payload"])
+    assert msgs[-1] == {"role": "user", "content": ASSUMPTION_REMINDER}
+    rewrite = build_messages(ev["payload"], ["lỗi X"])            # viet lai: loi nhac van co, danh sach loi o cuoi
+    assert {"role": "user", "content": ASSUMPTION_REMINDER} in rewrite and "lỗi X" in rewrite[-1]["content"]
+
+
+def test_b03_luot_chi_co_bang_so_khong_them_loi_nhac(monkeypatch):
+    from app.graph import synthesizer as S
+    from app.graph.synthesizer import ASSUMPTION_REMINDER, build_messages
+    monkeypatch.setattr(S, "ASSUMPTION_REMINDER_ON", True)
+    ev = build_evidence("Điểm IT1?", "ADMISSION_QUERY", "vi", None, [CALL], [t1_result()])
+    assert all(m["content"] != ASSUMPTION_REMINDER for m in build_messages(ev["payload"]))
+
+
 # ---------------------------------------------------------------- loi code-review 2026-11-26
 def test_review1_hai_doan_chung_id_khong_mat_so_cua_doan_dau():
     """Hai doan cung url + vi tri -> cung [n]; so cua ca hai doan deu duoc phep (truoc: doan sau ghi de)."""

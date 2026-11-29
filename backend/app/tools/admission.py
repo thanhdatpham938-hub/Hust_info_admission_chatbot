@@ -20,6 +20,16 @@ from app.tools.common import (MAX_ENTITIES, TOO_MANY_MESSAGE, ambiguous_result, 
 from app.tools.context import ToolContext, get_context
 
 MAX_LIMIT = 100
+
+
+def not_recognized(reason: str, mention: str, options: list[str], resolved: list[Resolved],
+                   missing: list[Missing]) -> ToolResult:
+    """B04/B05 (PLAN - Sua loi P0 (v1), buoc B): nguoi dung CO NEU bo loc ma khong gia tri nao hieu duoc -> khong tra
+    du lieu. Truoc day bo loc bi bo im lang: hoi "dien 1.3" nhan ca 4 phuong thuc, hoi "nhom XYZ" nhan ca truong.
+    Giu cac phan thieu khac da gom (nam ngoai pham vi, nganh khong tim thay), dung dau la ly do nay."""
+    return ToolResult(status=Status.NOT_FOUND, error_code=ErrorCode.ENTITY_NOT_FOUND, resolved=resolved,
+                      missing=[Missing(what=mention, reason=reason, options=options)]
+                      + [m for m in missing if m.what != mention])
 GROUP_LABELS = {      # A2: hai nhan sau theo dung cach goi trong score_note (bai cong bo diem chuan)
     "tat_ca": "mọi tổ hợp",
     "ky_thuat": "tổ hợp khối ngành kỹ thuật",
@@ -79,6 +89,9 @@ async def admission_scores(inp: AdmissionScoresInput, ctx: ToolContext | None = 
     if not prog.codes or not years:
         code = ErrorCode.ENTITY_NOT_FOUND if not prog.codes else ErrorCode.DATA_NOT_FOUND
         return ToolResult(status=Status.NOT_FOUND, error_code=code, missing=missing, resolved=resolved)
+    if meth.missing and not meth.codes:                     # B04: co neu phuong thuc ma khong hieu cai nao
+        return not_recognized("method_not_recognized", meth.missing[0].what, ctx.method_options(years), resolved,
+                              missing)
 
     # Phuong thuc nguoi dung hoi -> ma trong bang diem (XTTN -> XTTN_1.1/1.2/1.3)
     method_sets = {m: sorted({x for c in codes for x in ctx.expand_method(c)}) for m, codes in meth.per_mention.items()}
@@ -212,6 +225,8 @@ async def list_programs(inp: ListProgramsInput, ctx: ToolContext | None = None) 
     if inp.method:
         m = resolve_mentions(ctx, [inp.method], "method", None)
         clar += m.clarifications; resolved += m.resolved; missing += m.missing
+        if m.missing and not m.codes and years:             # B05; years rong: de nhanh "nam ngoai pham vi" bao
+            return not_recognized("method_not_recognized", inp.method, ctx.method_options(years), resolved, missing)
         methods = sorted({x for c in m.codes for x in ctx.expand_method(c)})
         if inp.metric == "quota" and m.codes:
             # T2-5: chi co chi tieu tong nganh (quota_type = tong_nganh)
@@ -229,13 +244,23 @@ async def list_programs(inp: ListProgramsInput, ctx: ToolContext | None = None) 
             return ToolResult(status=Status.NOT_FOUND, error_code=ErrorCode.ENTITY_NOT_FOUND,
                               missing=missing, resolved=resolved)
     codes: list[str] = []
+    group_ok = True
     if inp.program_group:
         g = resolve_mentions(ctx, [inp.program_group], "program", years or None, take_all_on_clarify=True)
         resolved += g.resolved; missing += g.missing
+        group_ok = bool(g.groups or g.codes)
         if g.groups:
             grp = g.groups[0]
         else:
             codes += g.codes
+    if not group_ok and faculty is None and not inp.programs and not clar:
+        # B05, anh chot 2026-11-30 (R033): nhom khong co ma nao la pham vi DUY NHAT -> khong tra ca truong. Con
+        # Truong/Khoa hoac nganh da hieu thi van loc theo do, phan thieu nam trong `missing`.
+        # code-review 2026-11-30: nhan ra nhung chua mo nam do (program_not_open) khong phai "chua nhan ra"
+        if all(x.reason == "entity_not_found" for x in g.missing):
+            return not_recognized("group_not_recognized", inp.program_group, ctx.group_options(), resolved, missing)
+        return ToolResult(status=Status.NOT_FOUND, error_code=ErrorCode.DATA_NOT_FOUND, missing=missing,
+                          resolved=resolved)
     if inp.programs:
         pr = resolve_mentions(ctx, inp.programs, "program", years or None, take_all_on_clarify=True)
         resolved += pr.resolved; missing += pr.missing
@@ -259,6 +284,9 @@ async def list_programs(inp: ListProgramsInput, ctx: ToolContext | None = None) 
     if inp.without_method:
         w = resolve_mentions(ctx, [inp.without_method], "method", None)
         resolved += w.resolved; missing += w.missing
+        if w.missing and not w.codes and years:             # B05
+            return not_recognized("method_not_recognized", inp.without_method, ctx.method_options(years), resolved,
+                                  missing)
         if w.codes:
             # program_methods ghi theo ma cha (XTTN), khong theo XTTN_1.x
             without = ctx.methods[w.codes[0]].parent or w.codes[0]

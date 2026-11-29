@@ -49,7 +49,10 @@ OUTCOME = {"other_university": "refused", "off_topic": "refused", "other_languag
            "no_tool": "refused", "too_many": "refused", "llm_error": "refused", "database_error": "refused",
            "internal_error": "refused", "cancel": "cancel", "released": "released", "empty_input": "refused",
            "too_long": "refused",
-           "not_found": "answered", "low_confidence": "answered"}
+           "not_found": "answered", "low_confidence": "answered",
+           # B04/B05: cau hoi hop le, chi bo loc khong hieu -> van nho nganh da xac nhan
+           "method_not_recognized": "answered", "group_not_recognized": "answered"}
+NOT_RECOGNIZED = ("method_not_recognized", "group_not_recognized")
 ERROR_REASON = {"DATABASE_ERROR": "database_error", "LLM_ERROR": "llm_error", "INTERNAL_ERROR": "internal_error"}
 
 
@@ -193,6 +196,8 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
                 return {"turn": {**t, "route": "fallback", "fallback_reason": ERROR_REASON.get(errs[0],
                                                                                               "internal_error"),
                                  "error_code": errs[0]}}
+            if _not_recognized(res):                            # B04/B05: cau mau kem danh sach gia tri hop le
+                return {"turn": {**t, "route": "fallback", "fallback_reason": _not_recognized(res)["reason"]}}
             has_missing = any(r.get("missing") for r in res)
             low = any(r.get("error_code") == "LOW_RETRIEVAL_CONFIDENCE" for r in res)
             reason = "low_confidence" if low and not has_missing else "not_found"
@@ -240,6 +245,11 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
         kw = {}
         if reason == "not_found":
             kw["missing"], kw["available"] = T.missing_parts(t.get("results") or [], lang)
+        if reason in NOT_RECOGNIZED:
+            m = _not_recognized(t.get("results") or [])
+            opts = m.get("options") or []
+            kw["mention"] = m["what"]
+            kw["options"] = "\n".join(f"- {o}" for o in opts) if reason == "method_not_recognized" else ", ".join(opts)
         if reason == "released":
             p = t.get("released_pending") or {}
             kw["mention"] = p.get("mention", "")
@@ -291,6 +301,7 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
         emit("status", {"step": "checking"})
         text, issues, used = verify(t["draft_text"], ev)
         log_ = (t.get("verify_log") or []) + [issues]
+        t = {**t, "drafts": (t.get("drafts") or []) + [t["draft_text"]]}     # ghi vet: giu ca ban bi loai
         if not issues:
             answer, citations = finalize(text, ev, used, lang)
             return {"turn": {**t, "answer": answer, "citations": citations, "draft": False, "verify_log": log_,
@@ -353,6 +364,11 @@ def _tuition_to_rag(t: dict) -> list[dict] | None:
                         "done": None})
             has_rag = True
     return out
+
+
+def _not_recognized(results: list[dict]) -> dict | None:
+    """Missing dau tien co ly do method_not_recognized / group_not_recognized (B04/B05)."""
+    return next((m for r in results for m in r.get("missing") or [] if m.get("reason") in NOT_RECOGNIZED), None)
 
 
 def _channels(t: dict) -> list[tuple[str, str]]:

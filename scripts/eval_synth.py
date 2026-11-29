@@ -5,6 +5,8 @@ Can: docker compose up -d (Postgres + Qdrant), OPENAI_API_KEY trong .env.
 
 Dung: python scripts/eval_synth.py [--limit N]
       -> docs/ghi_chu/<ngay> - Do Synthesizer.md : chi so + tung cau tra loi de nguoi dung cham (dung / sai / thieu)
+      -> data/cache/traces/<ngay>_<gio>.jsonl     : vet tung chang moi cau (PLAN - Sua loi P0 (v1), buoc 0);
+         scripts/eval_score.py cham tu file nay, khong goi lai OpenAI
 """
 
 import argparse
@@ -15,22 +17,25 @@ import statistics
 import sys
 import time
 import uuid
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "scripts")]
+from app.core.config import get_settings  # noqa: E402
 from app.core.llm import get_llm  # noqa: E402
-from app.db.pool import close_pool, open_pool  # noqa: E402
+from app.db.pool import close_pool, fetch_one, open_pool  # noqa: E402
 from app.graph.build import build_graph, chat  # noqa: E402
 from app.graph.guardrails.numbers import strange_numbers  # noqa: E402
 from app.graph.nodes import GraphDeps  # noqa: E402
 from app.graph.router import route  # noqa: E402
 from app.graph.synthesizer import generate  # noqa: E402
+from app.graph.trace import trace_of  # noqa: E402
 from app.tools.context import ToolContext  # noqa: E402
 
 CASES = ROOT / "backend" / "tests" / "eval" / "synth_cases.csv"
 OUT = ROOT / "docs" / "ghi_chu" / f"{date.today()} - Do Synthesizer.md"
+TRACES = ROOT / "data" / "cache" / "traces"
 CONCURRENCY = 4
 PRICE_IN, PRICE_CACHED, PRICE_OUT = 0.15, 0.075, 0.60          # USD / 1M token, gpt-4o-mini
 
@@ -69,6 +74,8 @@ async def run(limit: int | None):
     await open_pool()
     try:
         ctx = await ToolContext.load()
+        version = (await fetch_one("SELECT dataset_version FROM build_info LIMIT 1") or {}).get("dataset_version")
+        model = get_settings().chat_model
         client = Usage(get_llm())
 
         async def router(q, c, history, today, **kw):          # kw: tctx (bo quet + kiem sau Router, buoc 3)
@@ -91,17 +98,22 @@ async def run(limit: int | None):
                 try:
                     r = await chat(graph, str(uuid.uuid4()), case["question"])
                 except Exception as e:                       # noqa: BLE001 — ghi lai, khong dung ca dot do
-                    return {**case, "error": f"{type(e).__name__}: {e}", "s": time.perf_counter() - t}
+                    return {**case, "error": f"{type(e).__name__}: {e}", "s": time.perf_counter() - t,
+                            "trace": {"id": case["id"], "question": case["question"], "error": str(e)}}
                 turn = r["_state"]["turn"]
+                trace = {"id": case["id"], "model": model, "dataset_version": version,
+                         "s": round(time.perf_counter() - t, 2), **trace_of(turn)}
                 ev = turn.get("evidence") or {}
                 final_text = (turn.get("draft_text") or "") if not r["metadata"]["used_template"] else ""
-                strange = strange_numbers(final_text, set(ev.get("allowed") or [])) if final_text and ev else []
+                strange = strange_numbers(final_text, set(ev.get("allowed") or []),
+                                          set(ev.get("allowed_dec") or [])) if final_text and ev else []
                 return {**case, "s": time.perf_counter() - t, "answer": r["answer"], "meta": r["metadata"],
                         "citations": r["citations"], "calls": turn.get("calls") or [],
                         "statuses": [x.get("status") for x in turn.get("results") or []],
                         "verify_log": turn.get("verify_log") or [], "strange": strange,
                         "fixes": (turn.get("router") or {}).get("fixes") or [],
-                        "rag_used": ev.get("rag_used", False), "tuition_used": ev.get("tuition_used", False)}
+                        "rag_used": ev.get("rag_used", False), "tuition_used": ev.get("tuition_used", False),
+                        "trace": trace}
 
         t0 = time.perf_counter()
         res = await asyncio.gather(*(one(c) for c in cases))
@@ -179,7 +191,12 @@ def main():
         else asyncio.run(run(args.limit))
     res, log, wall = runner
     OUT.write_text(report(res, log, wall), encoding="utf-8")
-    print(f"{len(res)} câu, chi phí ước tính {cost(log):.3f} USD -> {OUT}")
+    TRACES.mkdir(parents=True, exist_ok=True)
+    traces = TRACES / f"{datetime.now().astimezone():%Y-%m-%d_%H%M}.jsonl"
+    # default=str: mot gia tri la (date, Decimal) khong duoc lam mat vet cua ca dot do da ton tien (code-review)
+    traces.write_text("".join(json.dumps(r["trace"], ensure_ascii=False, default=str) + "\n" for r in res),
+                      encoding="utf-8")
+    print(f"{len(res)} câu, chi phí ước tính {cost(log):.3f} USD -> {OUT}\nVết từng chặng -> {traces}")
 
 
 if __name__ == "__main__":

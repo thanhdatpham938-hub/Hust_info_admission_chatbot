@@ -103,3 +103,20 @@ E101,cơ điện tử,program,,clarify,ME1;ME-E1;ME-LUH;ME-NUT,AC8,mo_ho,4 ngàn
 E102,Hợp tác quốc tế,program,,clarify,TROY-IT;FL2;ET-LUH;ME-LUH;ME-NUT;ME-GU,AC8,mo_ho,,duyet
 E103,Cambridge,certificate,,clarify,CAMBRIDGE_ASSESSMENT;CAMBRIDGE_TESTS,AC8,mo_ho,,duyet
 E104,TOEFL,certificate,,clarify,TOEFL_IBT;TOEFL_ITP,AC8,mo_ho,Q84,duyet
+E105,Xét tuyển tài năng diện 1.1,method,,unique,XTTN_1.1,AC2,ten_day_du,B04 PLAN Sua loi P0,duyet
+E106,xét tuyển tài năng 1.1,method,,unique,XTTN_1.1,AC2,ten_day_du,B04 PLAN Sua loi P0,duyet
+E107,XTTN diện 1.1,method,,unique,XTTN_1.1,AC2,ten_day_du,B04 PLAN Sua loi P0,duyet
+E108,Xét tuyển tài năng diện 1.2,method,,unique,XTTN_1.2,AC2,ten_day_du,B04 PLAN Sua loi P0,duyet
+E109,xét tuyển tài năng 1.2,method,,unique,XTTN_1.2,AC2,ten_day_du,B04 PLAN Sua loi P0,duyet
+E110,XTTN diện 1.2,method,,unique,XTTN_1.2,AC2,ten_day_du,B04 PLAN Sua loi P0,duyet
+E111,Xét tuyển tài năng diện 1.3,method,,unique,XTTN_1.3,AC2,ten_day_du,B04 PLAN Sua loi P0,duyet
+E112,xét tuyển tài năng 1.3,method,,unique,XTTN_1.3,AC2,ten_day_du,B04 PLAN Sua loi P0,duyet
+E113,XTTN diện 1.3,method,,unique,XTTN_1.3,AC2,ten_day_du,B04 PLAN Sua loi P0,duyet
+E114,xét hồ sơ và phỏng vấn,method,,unique,XTTN_1.3,AC2,thong_dung,B04,duyet
+E115,thi tư duy,method,,unique,DGTD,AC2,thong_dung,B04,duyet
+E116,SAT,method,,unique,XTTN_1.2,AC2,viet_tat,QĐ XTTN 2026 Điều 1 khoản b,duyet
+E117,ACT,method,,unique,XTTN_1.2,AC2,viet_tat,QĐ XTTN 2026 Điều 1 khoản b,duyet
+E118,A-Level,method,,unique,XTTN_1.2,AC2,viet_tat,QĐ XTTN 2026 Điều 1 khoản b,duyet
+E119,AP,method,,unique,XTTN_1.2,AC2,viet_tat,QĐ XTTN 2026 Điều 1 khoản b,duyet
+E120,IB,method,,unique,XTTN_1.2,AC2,viet_tat,QĐ XTTN 2026 Điều 1 khoản b,duyet
+E121,IELTS,method,,not_found,,AC2,mo_ho,Cố ý không nhận: IELTS dùng ở cả diện 1.2 và 1.3 và TSA,duyet

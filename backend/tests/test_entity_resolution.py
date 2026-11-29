@@ -162,3 +162,24 @@ def test_alias_phuong_thuc(ctx, mention, want):
 def test_mo_ma_phuong_thuc_cha(ctx):
     assert ctx.expand_method("XTTN") == ["XTTN_1.1", "XTTN_1.2", "XTTN_1.3"]
     assert ctx.expand_method("THPT") == ["THPT"]
+
+
+# B04 (PLAN - Sua loi P0 (v1), buoc B): cach goi phuong thuc nguoi dung hay go. Cung ca da them vao entity_cases.csv
+# (cot duyet de trong cho anh duyet); test nay chay ngay ca khi chua duyet.
+@pytest.mark.parametrize("mention,want", [
+    ("Xét tuyển tài năng diện 1.1", "XTTN_1.1"), ("Xét tuyển tài năng diện 1.2", "XTTN_1.2"),
+    ("Xét tuyển tài năng diện 1.3", "XTTN_1.3"),                                        # S02 / R029
+    ("xét tuyển tài năng 1.1", "XTTN_1.1"), ("xét tuyển tài năng 1.2", "XTTN_1.2"),    # truoc: fuzzy -> XTTN
+    ("xét tuyển tài năng 1.3", "XTTN_1.3"),
+    ("XTTN diện 1.1", "XTTN_1.1"), ("XTTN diện 1.2", "XTTN_1.2"), ("XTTN diện 1.3", "XTTN_1.3"),
+    ("xét hồ sơ và phỏng vấn", "XTTN_1.3"), ("thi tư duy", "DGTD"),
+    ("SAT", "XTTN_1.2"), ("ACT", "XTTN_1.2"), ("A-Level", "XTTN_1.2"), ("AP", "XTTN_1.2"), ("IB", "XTTN_1.2"),
+])
+def test_alias_phuong_thuc_moi(ctx, mention, want):
+    assert codes(ctx, mention, "method") == ("unique", {want})
+
+
+def test_ielts_co_y_khong_la_phuong_thuc(ctx):
+    """IELTS tinh diem thuong o ca dien 1.2 va 1.3, quy doi o TSA: mo ho, de cau mau xu ly."""
+    assert codes(ctx, "IELTS", "method")[0] == "not_found"
+    assert codes(ctx, "xét bằng IELTS", "method")[0] == "not_found"
