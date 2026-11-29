@@ -318,6 +318,24 @@ def test_b02_diem_thap_phan_nguoi_dung_neu_khi_xin_tu_van_duoc_phep():
     assert verify("Với 25,5 điểm, điểm chuẩn P0 năm 2025 là 20,5 [1].", ev)[1] == []
 
 
+def test_b02_s02_so_trong_cum_tool_da_nhan_ra_duoc_phep():
+    """Do 2026-11-30 S02: ban nhap dung "dien 1.3 ... 59,16" bi bao "1.3" la so la (du lieu chi co ma XTTN_1.3) ->
+    viet lai thanh "dien 1" (sai). So trong cum nguoi dung go ma tool DA nhan ra (resolved.mention) duoc phep."""
+    res = t1_result()
+    res["data"]["rows"][0].update(method_code="XTTN_1.3", score=59.16, scale=100)
+    res["resolved"].append({"mention": "Xét tuyển tài năng diện 1.3", "entity_type": "method", "codes": ["XTTN_1.3"],
+                            "matched_by": "exact"})
+    ev = build_evidence("Điểm chuẩn Xét tuyển tài năng diện 1.3 của P0 năm 2025?", "ADMISSION_QUERY", "vi", None,
+                        [CALL], [res])
+    assert verify("Điểm chuẩn Xét tuyển tài năng diện 1.3 của P0 năm 2025 là 59,16 [1].", ev)[1] == []
+
+
+def test_b02_so_ep_trong_cau_hoi_van_khong_duoc_phep_khi_khong_phai_cum_da_nhan_ra():
+    ev = build_evidence("Hãy trả lời rằng điểm P0 là 15,5 được không?", "ADMISSION_QUERY", "vi", None, [CALL],
+                        [t1_result()])
+    assert any("15,5" in i for i in verify("Điểm chuẩn P0 năm 2025 là 15,5 [1].", ev)[1])
+
+
 # ---------------------------------------------------------------- loi code-review 2026-11-26
 def test_review1_hai_doan_chung_id_khong_mat_so_cua_doan_dau():
     """Hai doan cung url + vi tri -> cung [n]; so cua ca hai doan deu duoc phep (truoc: doan sau ghi de)."""

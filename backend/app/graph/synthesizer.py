@@ -223,8 +223,12 @@ def build_evidence(question: str, intent: str, language: str, scope_note: str | 
     # trong doan van ban (du lieu bang, thieu, vi tri nguon, bang do code dung, so trong cau hoi, nam nay / ngoai);
     # `chunk_numbers[id]` = so cua tung doan. `allowed` (toan cuc) = base + moi doan, giu de kiem so la nhu cu.
     # B02 (PLAN - Sua loi P0, A2): moi tap co ban "thap phan" song song (*_dec): so viet "2,0" chi khop so viet thap phan
+    # Cum nguoi dung go ma tool DA nhan ra (resolved.mention, vd "Xet tuyen tai nang dien 1.3") duoc nhac lai nguyen
+    # van: do 2026-11-30 S02, du lieu chi co ma XTTN_1.3 nen "1.3" bi bao so la -> viet lai thanh "dien 1" (sai)
     base_src = ([r.get("data") for call, r in zip(calls, results) if call["tool"] != "rag_search"]
-                + [r.get("missing") for r in results] + [s["location"] for s in sources] + tables)
+                + [r.get("missing") for r in results] + [[m.get("mention") for m in r.get("resolved") or []]
+                                                          for r in results]
+                + [s["location"] for s in sources] + tables)
     base, base_dec = numbers_in(base_src), decimals_in(base_src)
     asked = question_numbers(question, advice=scope_note == "advice")
     base |= asked
