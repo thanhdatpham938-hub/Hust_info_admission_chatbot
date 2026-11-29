@@ -111,6 +111,13 @@ def choices_block(candidates: list[dict]) -> str:
     return "\n".join(f"{i}. {c['code']} – {c['name']}" for i, c in enumerate(candidates, 1))
 
 
+def clarify_prompt(code: str, language: str, **kw) -> str:
+    """Cau hoi lai KHONG kem danh sach lua chon, cho frontend ve the tu `choices` (PLAN - Frontend 5.4, phuong an C).
+    Dung chinh mau cau cua `answer` voi danh sach rong, bo dong trong: hai ban luon cung loi, khong them mau moi."""
+    text = render(code, language, **{**kw, "choices": ""})
+    return "\n".join(line for line in text.splitlines() if line.strip())
+
+
 def missing_parts(results: list[dict], language: str) -> tuple[str, str]:
     """Tu ToolResult.missing -> ("chỉ tiêu năm 2024", " Hiện có dữ liệu năm 2025, 2026.") (PRD 13.2)."""
     whats, years = [], set()

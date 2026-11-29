@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+/* Token lấy từ bản mẫu frontend_demo (PLAN - Frontend 5.1). Sửa màu ở đây, không viết mã màu rời trong component. */
+@theme {
+  --color-brand: #c8102e;        /* đỏ chính: header di động, nút gửi, bong bóng người dùng */
+  --color-brand-dark: #a50d26;   /* link, chữ nhấn */
+  --color-brand-deep: #6f0819;   /* hover */
+  --color-ink: #231619;          /* chữ chính */
+  --color-muted: #655458;        /* chữ phụ */
+  --color-bot: #fff4f5;          /* nền bong bóng bot */
+  --color-soft: #fffafa;         /* nền cột bên */
+  --color-tint: #fdecef;         /* nền nhấn nhạt, mục đang chọn, đầu bảng */
+  --color-line: #f3e1e4;         /* đường kẻ */
+  --color-edge: #f2cdd3;         /* viền thẻ */
+  --color-field: #dcc3c8;        /* viền ô nhập */
+
+  --shadow-card: 0 2px 4px rgba(142, 11, 34, 0.06), 0 8px 18px rgba(142, 11, 34, 0.1);
+  --shadow-chip: 0 2px 8px rgba(142, 11, 34, 0.1);
+  --shadow-brand: 0 6px 14px rgba(200, 16, 46, 0.28);
+  --shadow-header: 0 4px 16px rgba(142, 11, 34, 0.08);
+
+  --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
+
+  /* Bố cục theo bề rộng (PLAN 5.2): chat: = có cột lịch sử, wide: = thêm cột thông tin */
+  --breakpoint-chat: 860px;
+  --breakpoint-wide: 1180px;
+}
+
+/* Để trong @layer base: style ngoài layer sẽ đè class Tailwind (vd. nút link đỏ chữ trắng thành chữ đỏ) */
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: #ffffff;
+    color: var(--color-ink);
+  }
+
+  a {
+    color: var(--color-brand-dark);
+  }
+
+  a:hover {
+    color: var(--color-brand-deep);
+  }
+}

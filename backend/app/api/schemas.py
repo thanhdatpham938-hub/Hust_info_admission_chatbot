@@ -21,7 +21,7 @@ class ChatRequest(BaseModel):
 
 
 class Citation(BaseModel):
-    n: int
+    n: int | None = None       # so [n] trong cau tra loi; None: kenh cua node announcement (khong danh so)
     title: str
     url: str
     location: str | None = None
@@ -35,6 +35,9 @@ class Choice(BaseModel):
 class Clarification(BaseModel):
     mention: str
     choices: list[Choice]
+    # Cau hoi lai khong kem danh sach: frontend hien prompt + the bam tu `choices`; `answer` van du danh sach cho
+    # nguoi goi API khong co giao dien (curl). Mac dinh "" cho checkpoint cu chua co truong nay
+    prompt: str = ""
 
 
 class Metadata(BaseModel):

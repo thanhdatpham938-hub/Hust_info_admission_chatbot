@@ -29,7 +29,7 @@ hust_chatbot/
 │       ├── test_entity_cases.py           ✅ 104 ca có nhãn AC2/AC8 đã duyệt
 │       └── eval/                          ✅ 120_question_check_data.md (bộ câu hỏi đánh giá)
 │
-├── frontend/                              ⬜ (khung: app/, components/{Chat,Citation,ClarificationPrompt}/, lib/)
+├── frontend/                              ✅ Next.js + Tailwind (2026-11-28): app/, components/{Chat,Citation,ClarificationPrompt,Layout}/, lib/, tests/ — PLAN - Frontend (v1)
 │
 ├── data/
 │   ├── raw/                               ✅ nguồn gốc chưa xử lý
