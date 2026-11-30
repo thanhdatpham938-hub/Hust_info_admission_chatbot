@@ -42,6 +42,7 @@ from app.graph.router import (  # noqa: E402
     looks_english,
     route,
 )
+from app.graph.smalltalk import SMALLTALK, smalltalk_language
 from app.graph.state import empty_context  # noqa: E402
 from app.tools.context import ToolContext  # noqa: E402
 
@@ -52,6 +53,13 @@ CACHE = ROOT / "data" / "cache" / "eval_router.json"          # data/* ngoai git
 CONCURRENCY = 8
 VI_CHARS = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", re.I)
 COHORT_NAMES = {"K71+": "Khoá 71 trở về sau (nhập học từ 2026)", "K70-": "Khoá 70 trở về trước"}
+
+
+def gate_language(gate: str, question: str) -> str:
+    """Ngon ngu ca bi cong chan, giong router_node (nodes.py): cau chao co quy tac rieng (smalltalk_language)."""
+    if gate in SMALLTALK:
+        return smalltalk_language(question, "vi")
+    return "en" if looks_english(question) else "vi"
 
 
 def load_cache(path: Path) -> dict:
@@ -152,7 +160,7 @@ async def run_once(cases, picks, ctx, known, client, today):
             gate = prefilter(question, c)
             if gate:                    # graph that chan o router_node, khong goi LLM (PLAN Toi uu Router A)
                 return {"id": r["id"], "intent": GATE_INTENT.get(gate, "UNKNOWN"), "topic": None, "need": "",
-                        "language": "en" if looks_english(question) else "vi", "scope": None, "refers": False,
+                        "language": gate_language(gate, question), "scope": None, "refers": False,
                         "pick_status": "unclear" if gate == "unclear" else None, "picked": [], "missing": None,
                         "calls": [], "s": 0.0, "guess": [], "fixes": [], "gate": gate}
             t = time.perf_counter()
