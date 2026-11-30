@@ -1,5 +1,6 @@
 // Bong bóng tin nhắn (PLAN - Frontend 3.2, 5.1). Bot: avatar linh vật + nền hồng nhạt; người dùng: nền đỏ, góc phải.
 import Image from "next/image";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BotMessage, Message } from "@/lib/chat";
 import type { Choice, Step } from "@/lib/types";
 import { Markdown } from "@/components/Citation/Markdown";
@@ -35,6 +36,59 @@ function retryable(m: BotMessage): boolean {
   return !!m.metadata?.error_code && RETRYABLE_IN_GRAPH.has(m.metadata.error_code);
 }
 
+// Nút sao chép (PLAN - Tinh nang con thieu (v1), 3.2): chép nguyên văn markdown kể cả khối Nguồn (dán vào Zalo,
+// Word vẫn đọc được). Không có navigator.clipboard (trang http thường, trình duyệt cũ) thì ẩn nút; lúc render ở máy
+// chủ coi như không có (getServerSnapshot) để không lệch hydrate.
+const COPIED_MS = 2000;
+const noSubscribe = () => () => {};
+const hasClipboard = () => typeof navigator !== "undefined" && !!navigator.clipboard?.writeText;
+
+function CopyButton({ text }: { text: string }) {
+  const supported = useSyncExternalStore(noSubscribe, hasClipboard, () => false);
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  if (!supported) return null;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return; // trình duyệt từ chối (không có quyền): giữ nguyên nút, không báo sai là đã chép
+    }
+    setCopied(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), COPIED_MS);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={copied ? "Đã chép" : "Sao chép câu trả lời"}
+      className="flex min-h-8 cursor-pointer items-center gap-1.5 self-start rounded-full px-2 text-[13px] font-medium text-muted hover:bg-white hover:text-brand-dark"
+    >
+      {copied ? (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+      ) : (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+      )}
+      {copied ? "Đã chép" : "Sao chép"}
+    </button>
+  );
+}
+
+// Chỉ tin trả lời xong và trọn vẹn: không ở tin đang chờ, đã dừng giữa chừng, lỗi (cả lỗi LLM/DB trong graph),
+// hỏi lại có thẻ chọn (chép câu hỏi lại không có ích).
+function copyable(m: BotMessage): boolean {
+  return !m.pending && !m.stopped && !m.error && !m.metadata?.error_code && !!m.text && !m.clarification?.choices.length;
+}
+
 interface BotProps {
   m: BotMessage;
   choicesActive: boolean;
@@ -64,6 +118,7 @@ function BotBubble({ m, choicesActive, canRetry, onPick, onRetry }: BotProps) {
         {m.clarification && m.clarification.choices.length > 0 && (
           <ChoiceCards clarification={m.clarification} active={choicesActive} onPick={onPick} />
         )}
+        {copyable(m) && <CopyButton text={m.text} />}
         {retryable(m) && canRetry && (
           <button
             type="button"
