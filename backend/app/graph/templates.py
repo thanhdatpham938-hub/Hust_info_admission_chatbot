@@ -6,17 +6,54 @@ Danh sach lua chon dung tu `candidates` cua tool, khong do LLM viet. Ngon ngu kh
 
 OFFICIAL_URL = "https://ts.hust.edu.vn"     # trang tuyen sinh chinh thuc (nguoi dung chot chi dung link nay)
 
+# Pham vi du lieu cho cau "ban lam duoc gi". GIU KHOP voi SCOPE o frontend/components/Layout/InfoPanel.tsx
+# (dot 4 se cho frontend lay tu /api/health de chi con mot ban).
+SCOPE_VI = ["Điểm chuẩn 2024–2026 theo từng phương thức", "Chỉ tiêu, phương thức xét tuyển 2025–2026",
+            "Tổ hợp môn theo ngành năm 2026", "Học phí theo ngành và theo tín chỉ",
+            "Quy đổi chứng chỉ ngoại ngữ (IELTS, TOEFL…)", "Quy chế đào tạo, sổ tay sinh viên",
+            "Thông tin các Trường, Khoa"]
+SCOPE_EN = ["Cut-off scores 2024–2026 by admission method", "Quotas and admission methods 2025–2026",
+            "Subject combinations by program (2026)", "Tuition by program and per credit",
+            "Language-certificate conversion (IELTS, TOEFL…)", "Academic regulations, student handbook",
+            "Schools and faculties"]
+EXAMPLES_VI = "- Điểm chuẩn ngành IT1 năm 2025?\n- Học phí ngành Khoa học máy tính?"
+EXAMPLES_EN = "- What was the 2025 cut-off score for IT1?\n- What is the tuition fee for Computer Science?"
+
 TEMPLATES: dict[str, dict[str, str]] = {
     "other_university": {
         "vi": "Mình chỉ hỗ trợ thông tin của Đại học Bách khoa Hà Nội (HUST), không có dữ liệu về trường khác. "
               "Bạn có thể hỏi về HUST, ví dụ: \"Điểm chuẩn ngành Khoa học máy tính năm 2025?\"",
         "en": "I can only help with Hanoi University of Science and Technology (HUST) and have no data on other "
               "universities. You could ask, for example: \"What was the 2025 cut-off score for Computer Science?\""},
+    # PLAN - Tinh nang con thieu (v1) 3.1 lop 3: cau chao bi sot cung roi vao day -> mo dau trung tinh, khong
+    # "khong ho tro duoc"; van la tu choi (AC7) vi khong tra loi noi dung ngoai pham vi.
     "off_topic": {
-        "vi": "Mình là trợ lý tra cứu tuyển sinh và học vụ của HUST nên không hỗ trợ được nội dung này. Bạn có thể "
-              "hỏi về điểm chuẩn, học phí, ngành học, quy chế, học bổng…",
-        "en": "I'm HUST's admissions and academic-affairs assistant, so I can't help with that. You can ask about "
-              "cut-off scores, tuition, programs, regulations, scholarships…"},
+        "vi": "Mình là Hút con, trợ lý tra cứu tuyển sinh và học vụ của Đại học Bách khoa Hà Nội, nên chỉ trả lời "
+              "các câu về điểm chuẩn, chỉ tiêu, học phí, ngành học, quy đổi chứng chỉ ngoại ngữ, quy chế đào tạo. "
+              "Bạn thử hỏi mình, ví dụ:\n" + EXAMPLES_VI,
+        "en": "I'm Hút con, the admissions and academic-affairs assistant of Hanoi University of Science and "
+              "Technology (HUST), so I only answer questions about cut-off scores, quotas, tuition, programs, "
+              "language-certificate conversion and academic regulations. You could ask, for example:\n" + EXAMPLES_EN},
+    # Cau chao (3.1 lop 1): code tra loi ngay, khong goi Router. Lời do nguoi dung duyet.
+    "greeting": {
+        "vi": "Chào bạn! Mình là Hút con, trợ lý tra cứu tuyển sinh và học vụ của Đại học Bách khoa Hà Nội. Bạn muốn "
+              "hỏi về điểm chuẩn, học phí, ngành học hay quy chế?",
+        "en": "Hi! I'm Hút con, the admissions and academic-affairs assistant of Hanoi University of Science and "
+              "Technology (HUST). Would you like to ask about cut-off scores, tuition, programs or regulations?"},
+    "thanks": {
+        "vi": "Không có gì! Bạn cần tra thêm gì cứ hỏi mình nhé.",
+        "en": "You're welcome! Feel free to ask if you need anything else."},
+    "goodbye": {
+        "vi": "Chúc bạn một ngày tốt lành! Khi cần tra cứu thông tin HUST, bạn quay lại nhé.",
+        "en": "Have a nice day! Come back whenever you need information about HUST."},
+    "capabilities": {
+        "vi": "Mình là Hút con, trợ lý tra cứu tuyển sinh và học vụ của Đại học Bách khoa Hà Nội. Mình trả lời "
+              "được:\n" + "\n".join(f"- {s}" for s in SCOPE_VI) + "\n\nMọi con số lấy từ dữ liệu chính thức của nhà "
+              "trường và có ghi nguồn. Bạn thử hỏi, ví dụ:\n" + EXAMPLES_VI,
+        "en": "I'm Hút con, the admissions and academic-affairs assistant of Hanoi University of Science and "
+              "Technology (HUST). I can answer about:\n" + "\n".join(f"- {s}" for s in SCOPE_EN) + "\n\nEvery "
+              "number comes from the university's official data, with sources. You could ask, for example:\n"
+              + EXAMPLES_EN},
     "other_language": {
         "vi": "Mình hỗ trợ tiếng Việt và tiếng Anh. Bạn vui lòng hỏi lại bằng một trong hai ngôn ngữ này.",
         "en": "I support Vietnamese and English. Please ask again in one of these languages."},

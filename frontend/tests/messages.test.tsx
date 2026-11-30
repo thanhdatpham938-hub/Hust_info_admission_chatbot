@@ -74,3 +74,47 @@ describe("bong bóng tin nhắn", () => {
     expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
   });
 });
+
+// Nút sao chép (PLAN - Tinh nang con thieu (v1), 3.2): chép nguyên văn cả khối Nguồn, chỉ ở tin đã xong.
+describe("nút sao chép", () => {
+  const DONE = "Điểm chuẩn IT1 năm 2025 là **29,19** [1].\n\nNguồn:\n[1] Điểm chuẩn — https://ts.hust.edu.vn/diem-chuan";
+
+  test("tin đã xong: bấm chép nguyên văn markdown kể cả Nguồn, nút đổi thành Đã chép", async () => {
+    const user = userEvent.setup();
+    list([bot({ text: DONE })]);
+    await user.click(screen.getByRole("button", { name: "Sao chép câu trả lời" }));
+    expect(await navigator.clipboard.readText()).toBe(DONE);
+    expect(screen.getByRole("button", { name: "Đã chép" })).toBeInTheDocument();
+  });
+
+  test("tin đang chờ, tin hỏi lại có thẻ chọn: không có nút", () => {
+    userEvent.setup();
+    list([bot({ text: "Điểm chuẩn", pending: true })]);
+    expect(screen.queryByRole("button", { name: "Sao chép câu trả lời" })).toBeNull();
+    list([bot({ id: "b2", text: ANSWER, clarification: { mention: "kỹ thuật ô tô", choices: CHOICES } })]);
+    expect(screen.queryByRole("button", { name: "Sao chép câu trả lời" })).toBeNull();
+  });
+
+  test("tin đã dừng giữa chừng, tin lỗi LLM trong graph: không có nút (review 2026-12-01)", () => {
+    userEvent.setup();
+    list([bot({ text: "Điểm chuẩn IT1 năm", stopped: true })]);
+    expect(screen.queryByRole("button", { name: "Sao chép câu trả lời" })).toBeNull();
+    const llmError = {
+      intent: "UNKNOWN", language: "vi", error_code: "LLM_ERROR", fallback_reason: "llm_error", used_template: false,
+      rewrites: 0,
+    };
+    list([bot({ id: "b2", text: "Xin lỗi…", metadata: llmError })]);
+    expect(screen.queryByRole("button", { name: "Sao chép câu trả lời" })).toBeNull();
+  });
+
+  test("trình duyệt không có clipboard: ẩn nút", () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    try {
+      list([bot({ text: DONE })]);
+      expect(screen.queryByRole("button", { name: "Sao chép câu trả lời" })).toBeNull();
+    } finally {
+      if (original) Object.defineProperty(navigator, "clipboard", original);
+    }
+  });
+});

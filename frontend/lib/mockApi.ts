@@ -108,8 +108,9 @@ const IELTS: ChatResponse = {
 const OFF_TOPIC: ChatResponse = {
   thread_id: "",
   answer:
-    "Mình là trợ lý tra cứu tuyển sinh và học vụ của HUST nên không hỗ trợ được nội dung này. Bạn có thể hỏi về " +
-    "điểm chuẩn, học phí, ngành học, quy chế, học bổng…",
+    "Mình là Hút con, trợ lý tra cứu tuyển sinh và học vụ của Đại học Bách khoa Hà Nội, nên chỉ trả lời các câu về " +
+    "điểm chuẩn, chỉ tiêu, học phí, ngành học, quy đổi chứng chỉ ngoại ngữ, quy chế đào tạo. Bạn thử hỏi mình, ví dụ:\n" +
+    "- Điểm chuẩn ngành IT1 năm 2025?\n- Học phí ngành Khoa học máy tính?",
   citations: [],
   clarification: null,
   metadata: meta({ intent: "GENERAL_OFF_TOPIC", fallback_reason: "off_topic", used_template: true }),

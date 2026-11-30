@@ -1,0 +1,77 @@
+id,cau,loai,lop1,ghi_chu
+C01,xin chào,greeting,co,
+C02,Xin chào!,greeting,co,dấu câu
+C03,chào bạn,greeting,co,lời gọi cuối
+C04,chao ban,greeting,co,không dấu
+C05,Em chào anh ạ,greeting,co,xưng hô hai đầu
+C06,e chào ad ạ,greeting,co,viết tắt em
+C07,hi,greeting,co,
+C08,hi ad,greeting,co,
+C09,hello,greeting,co,
+C10,hellooo,greeting,co,kéo dài chữ
+C11,Hello bot 👋,greeting,co,emoji
+C12,alo,greeting,co,tiếng lóng
+C13,alo alo,greeting,khong,lặp từ: để Router
+C14,hihi,greeting,co,
+C15,chào cậu,greeting,co,
+C16,chào buổi sáng,greeting,co,
+C17,Hút con ơi,greeting,khong,chỉ có lời gọi: để Router
+C18,chào mọi người,greeting,co,
+C19,Good morning,greeting,co,tiếng Anh
+C20,hey there,greeting,co,
+C21,cảm ơn,thanks,co,
+C22,Cảm ơn bạn nhiều nhé!,thanks,co,
+C23,cám ơn,thanks,co,cám/cảm
+C24,cam on nhieu,thanks,co,không dấu
+C25,ok cảm ơn,thanks,co,ok đầu câu
+C26,dạ em cảm ơn ạ,thanks,co,
+C27,tks,thanks,co,viết tắt
+C28,thanksss,thanks,co,kéo dài chữ
+C29,thank u,thanks,co,
+C30,Thank you so much!,thanks,co,tiếng Anh dài
+C31,thx bot,thanks,co,
+C32,cảm ơn đã giúp đỡ,thanks,co,
+C33,camon,thanks,co,viết liền
+C34,tạm biệt,goodbye,co,
+C35,bye,goodbye,co,
+C36,bai bai,goodbye,co,tiếng lóng
+C37,pp nhé,goodbye,co,viết tắt
+C38,hẹn gặp lại,goodbye,co,
+C39,Bạn làm được gì?,capabilities,co,
+C40,bạn có thể giúp gì,capabilities,co,
+C41,bạn là ai,capabilities,co,
+C42,mình có thể hỏi gì,capabilities,co,
+C43,What can you do?,capabilities,co,tiếng Anh
+C44,help,capabilities,co,
+C45,ok,none,co,chỉ có từ đệm
+C46,chào bạn ơi cho mình hỏi điểm chuẩn IT1 năm 2025,none,co,chào kèm câu hỏi (B01)
+C47,chào mừng tân sinh viên là gì?,none,co,giống câu chào
+C48,hi vọng em đỗ IT1,none,co,giống câu chào
+C49,cảm ơn thầy cô là ngành gì?,none,co,giống cảm ơn
+C50,học phí IT1 bao nhiêu? cảm ơn,none,co,cảm ơn cuối câu hỏi
+C51,hiệu trưởng là ai,none,co,giống bạn là ai
+C52,Who is the rector?,none,co,giống who are you
+C53,tạm biệt năm 2024 điểm IT1 thay đổi thế nào,none,co,
+C54,thanks bạn giờ cho mình hỏi học phí,none,co,cảm ơn kèm câu hỏi
+C55,hế lô,greeting,co,phiên âm
+C56,helu,greeting,co,tiếng lóng
+C57,ừ ok thanks nhé,thanks,co,từ đệm đầu câu
+C58,oki cảm ơn nha,thanks,co,
+C59,mình cảm ơn bot nhiều lắm luôn,thanks,co,từ đệm cuối câu
+C60,ê bot,greeting,khong,chỉ gọi: để Router
+C61,bạn khỏe không,greeting,khong,hỏi thăm: để Router
+C62,có ai ở đó không,greeting,khong,để Router
+C63,xin chào và mình là học sinh lớp 12,greeting,khong,chào kèm giới thiệu
+C64,hi bạn chúc bạn ngày mới vui vẻ,greeting,khong,chào kèm lời chúc
+C65,chào bot mình mới vào,greeting,khong,
+C66,bạn giỏi quá,thanks,khong,khen: để Router
+C67,what are you,capabilities,khong,
+C68,who made you,capabilities,khong,
+C69,okela,none,co,chỉ có từ đệm
+C70,b,none,co,chọn phương án B (review: gộp chữ bb thành b)
+C71,p,none,co,gộp chữ pp thành p
+C72,ok b,none,co,
+C73,em lo lắm ạ,none,co,lo lắng (review: lo trùng alo)
+C74,bài,none,co,bai trùng bài
+C75,tỷ,none,co,ty trùng tỷ
+C76,bb,goodbye,co,viết tắt vẫn nhận
