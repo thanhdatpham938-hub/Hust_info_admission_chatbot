@@ -353,6 +353,15 @@ async def test_b04_ten_phuong_thuc_that_khong_bi_bo(ctx):
     assert r.calls[0].args.methods == ["SAT", "diện 1.3"]
 
 
+async def test_b06_route_dien_cac_nam_gan_day(ctx):
+    """S03 do 2026-11-26/30: Router de years = [] -> chi ra 2026. Code dien 3 nam co du lieu."""
+    t1 = {"tool": "admission_scores", "args": {"programs": ["IT1", "IT2"], "methods": ["THPT"]}}
+    client, _ = fake_client(llm(calls=[t1]))
+    r = await route("So sánh điểm chuẩn ngành IT1 và IT2 theo phương thức THPT qua các năm gần đây?", empty_context(),
+                    client=client, model="x", tctx=ctx)
+    assert r.calls[0].args.years == [2024, 2025, 2026] and any("các năm gần đây" in f for f in r.fixes)
+
+
 async def test_route_dang_cho_chon_khong_goi_y(ctx):
     """Do 2026-10-21: P015 bi goi y keo thanh new_question."""
     seen = []

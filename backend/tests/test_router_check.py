@@ -8,7 +8,7 @@ from app.graph.router import (
     UniversityInfoCall,
     context_block,
 )
-from app.graph.router_check import hint_line, reconcile
+from app.graph.router_check import fill_recent_years, hint_line, reconcile
 from app.graph.state import empty_context
 from app.schemas.admission import AdmissionScoresInput, ListProgramsInput
 from app.schemas.tuition import TuitionInput
@@ -212,3 +212,48 @@ def test_review6_chi_co_ma_router_tu_doan_thi_bo_khong_dua_chuoi_rong(ctx):
         programs=["(IT1)"], years=[2025]))])
     assert calls[0].args.programs == []
     assert fixes == ['admission_scores.programs: "(IT1)" → bỏ']
+
+
+# ---------------------------------------------------------------- B06 (PLAN - B06 B07 (v1)): "cac nam gan day"
+
+def t1(years=()):
+    return AdmissionScoresCall(tool="admission_scores", args=AdmissionScoresInput(
+        programs=["IT1", "IT2"], years=list(years), methods=["THPT"]))
+
+
+@pytest.mark.parametrize("q,want", [
+    ("So sánh điểm chuẩn ngành IT1 và IT2 theo phương thức THPT qua các năm gần đây?", [2024, 2025, 2026]),  # S03
+    ("Điểm chuẩn IT1 mấy năm gần đây thế nào?", [2024, 2025, 2026]),
+    ("Điểm IT1 những năm qua", [2024, 2025, 2026]),
+    ("Điểm chuẩn IT1 2 năm gần nhất?", [2025, 2026]),
+    ("diem chuan IT1 cac nam gan day", [2024, 2025, 2026]),                      # khong dau
+    ("How has the IT1 cut-off changed over the years?", [2024, 2025, 2026]),
+    ("IT1 cut-off in the last 2 years?", [2025, 2026]),
+    ("Điểm chuẩn IT1 5 năm gần đây?", [2024, 2025, 2026]),                      # toi da 3 (va du lieu chi co 3)
+])
+def test_b06_cac_nam_gan_day_dien_toi_da_3_nam_co_du_lieu(ctx, q, want):
+    calls = [t1()]
+    fixes = fill_recent_years(calls, q, ctx.coverage)
+    assert calls[0].args.years == want and fixes
+
+
+@pytest.mark.parametrize("q,years", [
+    ("Điểm chuẩn IT1 năm gần đây nhất?", []),                                     # MOT nam: khong mo rong
+    ("Điểm chuẩn IT1 qua các năm 2024 và 2025?", [2024, 2025]),                   # da neu nam: giu
+    ("Điểm chuẩn IT1 năm 2025?", []),
+])
+def test_b06_khong_dien_khi_khong_co_cum_so_nhieu_hoac_da_co_nam(ctx, q, years):
+    calls = [t1(years)]
+    assert fill_recent_years(calls, q, ctx.coverage) == [] and calls[0].args.years == years
+
+
+def test_b06_list_programs_chi_tieu_lay_nam_cua_bang_quotas(ctx):
+    calls = [ListProgramsCall(tool="list_programs", args=ListProgramsInput(metric="quota", programs=["IT1"]))]
+    fill_recent_years(calls, "Chỉ tiêu ngành IT1 qua các năm?", ctx.coverage)
+    assert calls[0].args.years == [2025, 2026]
+
+
+def test_b06_tool_khac_khong_dien(ctx):
+    calls = [TuitionCall(tool="tuition_fees", args=TuitionInput(programs=["IT1"]))]
+    assert fill_recent_years(calls, "Học phí IT1 các năm gần đây?", ctx.coverage) == []
+    assert calls[0].args.years == []
