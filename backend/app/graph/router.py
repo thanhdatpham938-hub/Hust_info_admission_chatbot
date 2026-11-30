@@ -23,7 +23,12 @@ from pydantic import BaseModel
 from app.core.config import get_settings
 from app.core.llm import get_llm
 from app.entity_resolution.normalize import normalize
-from app.graph.router_check import drop_codes_in_method_fields, hint_line, reconcile
+from app.graph.router_check import (
+    drop_codes_in_method_fields,
+    fill_recent_years,
+    hint_line,
+    reconcile,
+)
 from app.graph.state import ConvContext, Pending
 from app.schemas.admission import AdmissionScoresInput, ListProgramsInput
 from app.schemas.certificate import CertificateInput
@@ -430,6 +435,7 @@ async def _route_once(client, model, messages, question, ctx, scan, tctx) -> Rou
             fixes = vietnamese_rag_queries(out)
             if tctx is not None:                         # B04 (P016): ca khi dang chon
                 fixes += drop_codes_in_method_fields(out.calls, tctx.aliases)
+                fixes += fill_recent_years(out.calls, question, tctx.coverage)      # B06 (S03)
             # Dang chon (picked): calls chi la phan hoi THEM, lua chon do merge_pick lo -> khong dung
             if scan is not None and not (ctx.get("pending") and out.pick_status == "picked"):
                 fixes += reconcile(out.calls, question, scan, tctx.aliases)

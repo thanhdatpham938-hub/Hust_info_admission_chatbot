@@ -226,6 +226,42 @@ def drop_codes_in_method_fields(calls: list, aliases: AliasIndex) -> list[str]:
     return out
 
 
+# B06 (PLAN - B06 B07 (v1)): "cac nam gan day" ma Router de years = [] (dung quy tac "khong tu them nam") -> tool lay
+# nam moi nhat, S03 chi ra 2026. Chi cum SO NHIEU: "nam gan day nhat" la MOT nam. So tren chuoi da normalize (khong dau)
+RECENT_YEARS = re.compile(r"\b(?:cac|nhung|may)\s+nam\s+(?:gan\s+day|gan\s+nhat|qua)\b|\bqua\s+cac\s+nam\b"
+                          r"|\brecent\s+years\b|\bover\s+the\s+years\b|\b(?:past|last)\s+few\s+years\b")
+RECENT_N_YEARS = re.compile(r"\b(\d+)\s+nam\s+gan\s+(?:day|nhat)\b|\b(?:past|last)\s+(\d+|two|three)\s+years\b")
+YEAR_WORDS = {"two": 2, "three": 3}
+MAX_RECENT_YEARS = 3                       # PRD 10.2: toi da 3 phan tu moi chieu
+YEAR_TABLE = {"admission_scores": lambda a: "admission_scores",
+              "list_programs": lambda a: "admission_scores" if a.metric == "score" else "quotas"}
+
+
+def recent_year_count(question: str) -> int | None:
+    """So nam nguoi dung muon ("3 nam gan nhat" -> 3; "cac nam gan day" -> 3); None neu khong co cum."""
+    q = normalize(question)
+    if m := RECENT_N_YEARS.search(q):
+        raw = m.group(1) or m.group(2)
+        return min(MAX_RECENT_YEARS, YEAR_WORDS.get(raw) or int(raw))
+    return MAX_RECENT_YEARS if RECENT_YEARS.search(q) else None
+
+
+def fill_recent_years(calls: list, question: str, coverage) -> list[str]:
+    """Dien `years` dang RONG bang N nam moi nhat CO DU LIEU cua dung bang tool doc. Chi T1, T2 (diem, chi tieu)."""
+    n = recent_year_count(question)
+    if not n:
+        return []
+    out = []
+    for c in calls:
+        table = YEAR_TABLE.get(c.tool)
+        if table is None or c.args.years:
+            continue
+        years = coverage.years[table(c.args)][-n:]
+        c.args.years = list(years)
+        out.append(f"{c.tool}.years: [] → {years} (\"các năm gần đây\")")
+    return out
+
+
 def fix_academic_years(calls: list, question: str) -> list[str]:
     """Hoc phi: years la "nam hoc bat dau" (TuitionInput). Cau "nam hoc 2026-2027" ma Router dien [2026, 2027]
     -> [2026]; khong thi tool bao thieu nam 2027 (S39)."""
