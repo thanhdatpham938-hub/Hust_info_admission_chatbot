@@ -348,6 +348,83 @@ async def test_be_huong_dan_khong_goi_router(env):
     assert r["metadata"]["fallback_reason"] == "off_topic" and r["metadata"]["intent"] == "GENERAL_OFF_TOPIC"
 
 
+# ================================================================ cau chao (PLAN - Tinh nang con thieu (v1), 3.1)
+@pytest.mark.parametrize("lang,ex", [("vi", "- Điểm chuẩn ngành IT1 năm 2025?"),
+                                     ("en", "- What was the 2025 cut-off score for IT1?")])
+async def test_lac_de_cau_than_thien_co_goi_y(env, lang, ex):
+    """Lop 3: cau chao bi Router xep lac de cung nhan cau nay -> khong "khong ho tro duoc", co cau hoi mau."""
+    g, _, _, tid = env({"alo alo": ro(intent="GENERAL_OFF_TOPIC", language=lang)})
+    r = await chat(g, tid, "alo alo")
+    assert r["metadata"]["fallback_reason"] == "off_topic" and ex in r["answer"]
+    assert "không hỗ trợ được" not in r["answer"] and "can't help" not in r["answer"]
+
+
+async def test_cau_chao_khong_goi_router_tra_cau_mau(env):
+    g, router, tools, tid = env({})
+    r = await chat(g, tid, "xin chào")
+    assert router.seen == [] and tools.calls == []
+    assert r["metadata"]["fallback_reason"] == "greeting" and r["metadata"]["intent"] == "UNKNOWN"
+    assert r["answer"].startswith("Chào bạn!") and r["metadata"]["language"] == "vi"
+
+
+async def test_cam_on_giua_chung_giu_ngu_canh(env):
+    g, router, _, tid = env({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])])})
+    await chat(g, tid, "Điểm IT1 2025?")
+    r = await chat(g, tid, "cảm ơn bạn nhé")
+    assert len(router.seen) == 1 and r["metadata"]["fallback_reason"] == "thanks"
+    assert ctx_of(r)["programs"] == ["IT1"] and ctx_of(r)["years"] == [2025]
+
+
+async def test_ban_lam_duoc_gi_liet_ke_pham_vi_du_lieu(env):
+    g, _, _, tid = env({})
+    r = await chat(g, tid, "Bạn làm được gì?")
+    assert r["metadata"]["fallback_reason"] == "capabilities"
+    assert "Điểm chuẩn 2024–2026" in r["answer"] and "Quy đổi chứng chỉ ngoại ngữ" in r["answer"]
+
+
+async def test_cau_chao_tu_don_tieng_viet_cau_dai_tieng_anh(env):
+    """Nguoi dung chot 2026-12-01: "hi", "thanks" ngoi Viet go nhieu -> tieng Viet; cau tieng Anh dai -> tieng Anh."""
+    g, _, _, tid = env({})
+    assert (await chat(g, tid, "hello"))["metadata"]["language"] == "vi"
+    r = await chat(g, str(uuid.uuid4()), "Thank you so much!")
+    assert r["metadata"]["language"] == "en" and r["answer"].startswith("You're welcome")
+
+
+async def test_cau_chao_tu_don_sau_luot_tieng_anh_thi_tieng_anh(env):
+    q = "What is the tuition fee for IT1?"
+    g, _, _, tid = env({q: ro(calls=[T4(["IT1"])], language="en")})
+    await chat(g, tid, q)
+    r = await chat(g, tid, "thanks")
+    assert r["metadata"]["language"] == "en"
+    r = await chat(g, tid, "cảm ơn bạn nhiều nhé")                  # review 2026-12-01: tieng Viet -> tieng Viet
+    assert r["metadata"]["language"] == "vi" and r["answer"].startswith("Không có gì!")
+
+
+@pytest.mark.parametrize("q", ["Good morning", "thank you", "see you"])
+async def test_cum_tieng_anh_hai_tu_tra_loi_tieng_anh(env, q):
+    """Nguoi dung chot 2026-12-01 (sau review): chi TU DON theo luot truoc; cum tieng Anh >= 2 tu -> tieng Anh."""
+    g, _, _, tid = env({})
+    assert (await chat(g, tid, q))["metadata"]["language"] == "en"
+
+
+@pytest.mark.parametrize("q", ["ok cảm ơn", "tạm biệt"])
+async def test_cam_on_tam_biet_khi_dang_cho_chon_thi_huy_lua_chon(env, q):
+    """Nguoi dung chot 2026-12-01: cam on / tam biet luc dang cho = bo cau hoi -> xoa pending, dap loi, giu nganh."""
+    g, router, _, tid = env({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])]), **ask_script()})
+    await chat(g, tid, "Điểm IT1 2025?")
+    await chat(g, tid, ASK)
+    r = await chat(g, tid, q)
+    assert len(router.seen) == 2 and r["metadata"]["fallback_reason"] in ("thanks", "goodbye")
+    assert ctx_of(r)["pending"] is None and ctx_of(r)["programs"] == ["IT1"]
+
+
+async def test_chao_khi_dang_cho_chon_giu_lua_chon(env):
+    g, _, _, tid = env({**ask_script()})
+    await chat(g, tid, ASK)
+    r = await chat(g, tid, "hi")
+    assert r["metadata"]["fallback_reason"] == "greeting" and ctx_of(r)["pending"] is not None
+
+
 # ================================================================ hoi lai va chon (C4, C5)
 ASK = "Điểm Kỹ thuật Ô tô 2025?"
 

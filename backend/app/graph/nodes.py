@@ -27,6 +27,7 @@ from app.graph.events import emit
 from app.graph.guardrails.check import finalize, text_only, verify
 from app.graph.prefilter import GATE_INTENT, prefilter
 from app.graph.router import RouterError, calls_as_dicts, looks_english
+from app.graph.smalltalk import SMALLTALK, smalltalk_language
 from app.graph.state import (
     ChatState,
     ConvContext,
@@ -49,10 +50,13 @@ OUTCOME = {"other_university": "refused", "off_topic": "refused", "other_languag
            "no_tool": "refused", "too_many": "refused", "llm_error": "refused", "database_error": "refused",
            "internal_error": "refused", "cancel": "cancel", "released": "released", "empty_input": "refused",
            "too_long": "refused",
+           # cau chao: giu nguyen ngu canh ("cam on" giua chung khong xoa nganh dang hoi)
+           "greeting": "refused", "thanks": "refused", "goodbye": "refused", "capabilities": "refused",
            "not_found": "answered", "low_confidence": "answered",
            # B04/B05: cau hoi hop le, chi bo loc khong hieu -> van nho nganh da xac nhan
            "method_not_recognized": "answered", "group_not_recognized": "answered"}
 NOT_RECOGNIZED = ("method_not_recognized", "group_not_recognized")
+LEAVING = ("thanks", "goodbye")      # dang cho chon ma noi cac cau nay -> xoa pending (chao / hoi pham vi thi giu)
 ERROR_REASON = {"DATABASE_ERROR": "database_error", "LLM_ERROR": "llm_error", "INTERNAL_ERROR": "internal_error"}
 
 
@@ -114,7 +118,11 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
         q = t["question"]
         gate = prefilter(q, ctx)                           # PLAN Toi uu Router A: code tu quyet -> khong goi LLM
         if gate:
-            lang = "en" if looks_english(q) else ctx.get("last_language", "vi")
+            last = ctx.get("last_language", "vi")
+            if gate in SMALLTALK:
+                lang = smalltalk_language(q, last)
+            else:
+                lang = "en" if looks_english(q) else last
             if gate == "unclear":
                 return unclear_turn(ctx, {**t, "language": lang})
             return {"turn": {**t, "language": lang, "intent": GATE_INTENT.get(gate, "UNKNOWN"), "route": "fallback",
@@ -257,8 +265,10 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
         lang_used = "other" if reason == "other_language" else lang
         intent = {"cancel": "UNKNOWN", "released": "UNKNOWN", "llm_error": "UNKNOWN"}.get(reason,
                                                                                          t.get("intent", "UNKNOWN"))
-        return {"turn": {**t, "answer": T.render(reason, lang_used, **kw), "outcome": OUTCOME.get(reason, "refused"),
-                         "intent_final": intent}}
+        outcome = OUTCOME.get(reason, "refused")
+        if reason in LEAVING and _ctx(s).get("pending"):
+            outcome = "cancel"          # cam on / tam biet luc dang cho chon = bo cau hoi (nguoi dung chot 2026-12-01)
+        return {"turn": {**t, "answer": T.render(reason, lang_used, **kw), "outcome": outcome, "intent_final": intent}}
 
     # ------------------------------------------------------------ generate (LLM viet, PLAN Synthesizer 2-3)
     async def generate(s: ChatState) -> dict:

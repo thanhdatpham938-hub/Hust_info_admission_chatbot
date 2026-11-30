@@ -1,5 +1,8 @@
 """Cong truoc Router (PLAN - Toi uu Router (v1), buoc A): ham thuan, khong LLM, khong DB."""
 
+import csv
+from pathlib import Path
+
 import pytest
 from app.graph.prefilter import prefilter
 from app.graph.state import empty_context
@@ -32,6 +35,13 @@ def test_cau_binh_thuong_cho_qua(q):
     assert prefilter(q, empty_context()) is None
 
 
+# ================================================================ cau chao (PLAN - Tinh nang con thieu (v1), 3.1 lop 1)
+@pytest.mark.parametrize("q,kind", [("xin chào", "greeting"), ("Cảm ơn bạn nhiều nhé!", "thanks"),
+                                    ("tạm biệt", "goodbye"), ("Bạn làm được gì?", "capabilities")])
+def test_cau_chao_bon_loai(q, kind):
+    assert prefilter(q, empty_context()) == kind
+
+
 def dang_cho():
     pending = {"calls": [{"tool": "admission_scores", "args": {"programs": ["kỹ thuật ô tô"]}, "done": None}],
                "index": 0, "retries": 0, "mention": "kỹ thuật ô tô", "field": "programs", "entity_type": "program",
@@ -52,3 +62,20 @@ def test_chi_tro_khi_khong_cho_chon_thi_cho_qua():
 
 def test_dang_cho_ma_chon_ro_thi_cho_qua():
     assert prefilter("hệ tiên tiến, năm ngoái nhé", dang_cho()) is None
+
+
+# ================================================================ bo cau chao (backend/tests/eval/smalltalk_cases.csv)
+def _smalltalk_rows():
+    path = Path(__file__).parent / "eval" / "smalltalk_cases.csv"
+    with path.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert all(None not in r for r in rows)                  # dau phay trong o lam lech cot (memory muc 8)
+    return rows
+
+
+@pytest.mark.parametrize("row", _smalltalk_rows(), ids=lambda r: r["id"])
+def test_bo_cau_chao_lop_1(row):
+    """lop1=co: code phai nhan dung loai (none = de Router). lop1=khong: bo sot co chu dich, Router + cau off_topic."""
+    got = prefilter(row["cau"], empty_context())
+    want = None if row["loai"] == "none" or row["lop1"] == "khong" else row["loai"]
+    assert got == want, row["ghi_chu"]

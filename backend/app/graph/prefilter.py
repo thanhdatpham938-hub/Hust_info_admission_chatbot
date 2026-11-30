@@ -5,6 +5,7 @@ Cau lac de thong thuong, truong khac, chu de: van do Router (LLM) lam.
 """
 
 from app.graph.router import is_deictic_only, looks_like_injection
+from app.graph.smalltalk import smalltalk_kind
 from app.graph.state import ConvContext
 
 MAX_QUESTION_CHARS = 1000      # Q1 (nguoi dung chot 2026-11-25)
@@ -21,6 +22,8 @@ def prefilter(question: str, ctx: ConvContext) -> str | None:
         return "too_long"
     if looks_like_injection(q):
         return "off_topic"
+    if kind := smalltalk_kind(q):                  # cau chao, cam on, tam biet, "ban lam duoc gi" (PLAN Tinh nang 3.1)
+        return kind
     if ctx.get("pending") and is_deictic_only(q):
         return "unclear"
     return None
