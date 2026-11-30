@@ -26,6 +26,14 @@ function StatusLine({ step }: { step: Step | null }) {
 }
 
 const RETRYABLE = new Set(["NETWORK_ERROR", "INTERNAL_ERROR"]);
+// B07 (PLAN - B06 B07): lỗi OpenAI / DB trong graph về bằng `final` (HTTP 200, metadata.error_code), không qua `error`.
+// INVALID_REQUEST không thử lại: gửi y nguyên vẫn sai.
+const RETRYABLE_IN_GRAPH = new Set(["LLM_ERROR", "DATABASE_ERROR"]);
+
+function retryable(m: BotMessage): boolean {
+  if (m.error) return RETRYABLE.has(m.error.error_code);
+  return !!m.metadata?.error_code && RETRYABLE_IN_GRAPH.has(m.metadata.error_code);
+}
 
 interface BotProps {
   m: BotMessage;
@@ -56,7 +64,7 @@ function BotBubble({ m, choicesActive, canRetry, onPick, onRetry }: BotProps) {
         {m.clarification && m.clarification.choices.length > 0 && (
           <ChoiceCards clarification={m.clarification} active={choicesActive} onPick={onPick} />
         )}
-        {failed && RETRYABLE.has(m.error!.error_code) && canRetry && (
+        {retryable(m) && canRetry && (
           <button
             type="button"
             onClick={onRetry}
