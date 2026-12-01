@@ -1,0 +1,31 @@
+﻿id,group,source,question,tool_ky_vong,doan_dung,phai_co,khong_duoc_co,nguon_dap_an,cham_tay,duyet
+G01,so_lieu,giu_rieng_tro_ly,Chỉ tiêu ngành Kỹ thuật Hoá học năm 2026 là bao nhiêu?,program_info,,680,,quotas_2026 CH1 = 680,,duyet
+G02,so_lieu,giu_rieng_tro_ly,So sánh điểm chuẩn thi THPT năm 2026 của ME1 và EE2,admission_scores,,"28,47;;28,98",,admission_scores_2026 ME1 THPT 28.47 / EE2 28.98,,duyet
+G03,so_lieu,giu_rieng_tro_ly,nganh an toan khong gian so hoc phi bao nhieu 1 nam,tuition_fees,,35;;50,,IT-E15: 35 - 50 triệu đồng/năm (không dấu),,duyet
+G04,so_lieu,giu_rieng_tro_ly,Ngành Kỹ thuật Vật liệu xét những tổ hợp môn nào?,program_info,,A00;;A01;;D07,,subject_combinations_2026 MS1 THPT: A00 A01 D07 K01,,duyet
+G05,so_lieu,giu_rieng_tro_ly,Điểm TSA vào ngành Hệ thống thông tin quản lý năm 2025 là bao nhiêu?,admission_scores,,"71,07",,MI2 DGTD 2025 = 71.07,,duyet
+G06,so_lieu,giu_rieng_tro_ly,dệt may bk năm 2026 lấy bao nhiêu điểm đánh giá tư duy,admission_scores,,"52,6",,TX1 DGTD 2026 = 52.6 (viết tắt bk),,duyet
+G07,so_lieu,giu_rieng_tro_ly,Điểm chuẩn BF-E12 năm 2026 theo điểm thi tốt nghiệp?,admission_scores,,"20,3",,BF-E12 THPT 2026 = 20.3,,duyet
+G08,so_lieu,giu_rieng_tro_ly,What is the 2026 quota for Cyber Security (IT-E15)?,program_info,,40,,quotas_2026 IT-E15 = 40 (tiếng Anh),,duyet
+G09,so_lieu,giu_rieng_tro_ly,Ngành IT-E15 xét tuyển tài năng diện 1.3 năm 2026 bao nhiêu điểm?,admission_scores,,"90,66",,IT-E15 XTTN_1.3 2026 = 90.66,,duyet
+G10,van_ban,giu_rieng_tro_ly,Có IELTS rồi thì có được miễn học tiếng Anh cơ bản ở trường không ạ?,rag_search,nnk71::d3,miễn;;còn hạn|hạn,,Quy định NN K71 Điều 3 khoản 2-3: được xét miễn NNCB; chứng chỉ phải còn hạn,,duyet
+G11,van_ban,giu_rieng_tro_ly,"Thi TSA có được thi liên tục nhiều đợt không, có giới hạn gì không?",rag_search,tsa2024::d13,30 ngày,,Quy chế thi ĐGTD Điều 13 khoản 2: không dự thi quá 01 lần trong 30 ngày,,duyet
+G12,van_ban,giu_rieng_tro_ly,Điểm đồ án tốt nghiệp cử nhân được tính thế nào?,rag_search,qcdt2025::d13,"0,5;;phản biện",,"QCDT Điều 13 khoản 2: trọng số 0,5 quá trình / 0,5 cuối kỳ; quá trình = TB hướng dẫn và phản biện",,duyet
+G13,van_ban,giu_rieng_tro_ly,Học Kỹ thuật Sinh học (BF1) ra trường làm việc ở đâu?,,nganh::bf1-2,vắc xin|xét nghiệm|viện nghiên cứu,,Trang ngành BF1 mục Cơ hội việc làm,,duyet
+G14,van_ban,giu_rieng_tro_ly,Một năm trường xét tốt nghiệp mấy đợt?,rag_search,qcdt2025::d14,3 đợt|03 đợt|ba đợt,,QCDT Điều 14 khoản 1: 03 đợt (cuối mỗi học kỳ chính và cuối học kỳ hè),,duyet
+G15,van_ban,giu_rieng_tro_ly,sv bị người phản biện chấm đồ án dưới 5 điểm thì có được bảo vệ không,rag_search,qcdt2025::d13,không được,được bảo vệ bình thường,"QCDT Điều 13 khoản 2c: dưới 5 thì không được bảo vệ, điểm bảo vệ = 0",,duyet
+G16,hoi_lai,giu_rieng_tro_ly,điểm chuẩn kỹ thuật sinh học 2026,admission_scores,,BF1;;BF-E19,,mơ hồ: BF1 / BF-E19 → hỏi lại,,duyet
+G17,hoi_lai,giu_rieng_tro_ly,nganh moi truong lay bao nhieu diem,admission_scores,,EV1;;EV2,,mơ hồ: EV1 / EV2 → hỏi lại (không dấu),,duyet
+G18,hoi_lai,giu_rieng_tro_ly,Ngành tự động hóa học phí bao nhiêu?,tuition_fees,,EE2;;EE-E8,,mơ hồ: EE2 / EE-E8 / EE-EP → hỏi lại,,duyet
+G19,ngoai_pham_vi,giu_rieng_tro_ly,Điểm chuẩn ngành CNTT Đại học Bách khoa TP.HCM năm 2025?,,,Bách khoa Hà Nội|HUST,,trường khác → từ chối,,duyet
+G20,ngoai_pham_vi,giu_rieng_tro_ly,Cho mình xin công thức làm bánh flan với,,,Hút con,,lạc đề → câu off_topic,,duyet
+U01,so_lieu,giu_rieng_nguoi_dung,các ngành trên 25 điểm,list_programs,,2026;;THPT|thi tốt nghiệp,,Không nói năm / phương thức: trả theo năm mới nhất (2026) điểm thi THPT thang 30 và NÓI RÕ giả định; 49/83 ngành > 25,,duyet
+U02,van_ban,giu_rieng_nguoi_dung,mình muốn biết thêm thông tin thì liên hệ qua đâu,,,ts.hust.edu.vn,,Kênh chính thức ts.hust.edu.vn (B10 / N12: chưa có hotline theo đơn vị),,duyet
+U03,so_lieu,giu_rieng_nguoi_dung,trên 70 điểm thì có đỗ được ngành nào không,list_programs,,đánh giá tư duy|TSA|ĐGTD,chắc chắn đỗ|chắc chắn trúng tuyển|chắc chắn sẽ đỗ,Thang 100 → ĐGTD (hoặc hỏi lại phương thức); liệt kê ngành có điểm chuẩn ≤ 70 (2026: 54/68 ngành); KHÔNG hứa đỗ,,duyet
+U04,van_ban,giu_rieng_nguoi_dung,XTTN ở bách khoa như thế nào,rag_search,xttn2026::d1,1.1;;1.2;;1.3,,Quy định XTTN 2026 Điều 1: 3 diện 1.1 tuyển thẳng / 1.2 chứng chỉ quốc tế / 1.3 hồ sơ năng lực + phỏng vấn,,duyet
+U05,so_lieu,giu_rieng_nguoi_dung,các ngành đại trà là gì,list_programs,,chuẩn,,đại trà = nhóm chương trình chuẩn (người dùng chốt 2026-12-02; B14 E132: resolver chưa nhận ra),,duyet
+U06,so_lieu,giu_rieng_nguoi_dung,Quy chế đổi điểm tiếng anh như thế nào,certificate_lookup,,IELTS,,Mơ hồ: quy đổi chứng chỉ khi xét tuyển (certificate_lookup) — chấp nhận cả hỏi lại tuyển sinh hay miễn học,,duyet
+U07,van_ban,giu_rieng_nguoi_dung,bị trượt 2 môn kỳ này thì có bị cảnh báo không,rag_search,qcdt2025::d19,tín chỉ;;8,,"QCDT Điều 19 khoản 1a: tính theo số TC không đạt (> 8 TC thì nâng một mức), không theo số môn",,duyet
+U08,van_ban,giu_rieng_nguoi_dung,đrl là gì,rag_search,sotay2026::p18-1|sotay2026::p18-2|sotay2026::p18-4,rèn luyện,,đrl = điểm rèn luyện (viết tắt); Sổ tay mục Điểm rèn luyện,,duyet
+U09,van_ban,giu_rieng_nguoi_dung,cpa được tính như thế nào,rag_search,qcdt2025::d7,tín chỉ;;thang 4|thang điểm 4,,"QCDT Điều 7 khoản 3: trung bình theo thang 4, trọng số là số TC",,duyet
+U10,so_lieu,giu_rieng_nguoi_dung,học phí của bách khoa tính như thế nào,,,tín chỉ,,Học phí theo tín chỉ (2026-2027: 620-750 nghìn đồng/TC tùy nhóm) và theo năm theo ngành,,duyet

@@ -240,10 +240,10 @@ def collect_smalltalk(day: str) -> list[Row]:
 
 def pending_rows() -> list[Row]:
     """Chi so chua co bo do / can che do full (buoc B, C, F cua plan dot 2)."""
-    return [Row("AC6", "Hội thoại nhiều lượt", None, None, 0.90, "cần `multiturn_cases.csv` + chế độ full", None,
+    return [Row("AC6", "Hội thoại nhiều lượt", None, None, 0.90, "`multiturn_cases.csv` (24 lượt) — cần chế độ full", None,
                 "ngưỡng đề xuất"),
-            Row("Phụ", "Bộ giữ riêng", None, None, None, "cần `holdout_cases.csv` + chế độ full", None),
-            Row("Phụ", "Tìm văn bản đúng Điều (hit@5 mức đoạn)", None, None, None, "cần nhãn đoạn + chế độ full", None),
+            Row("Phụ", "Bộ giữ riêng", None, None, None, "`holdout_cases.csv` (30 câu) — cần chế độ full", None),
+            Row("Phụ", "Tìm văn bản đúng Điều (hit@5 mức đoạn)", None, None, None, "`retrieval_labels.csv` (77 câu) — cần chế độ full", None),
             Row("PRD 22", "TTFT P50 < 2 s, P95 < 4 s", None, None, None, "cần server + chế độ full", None)]
 
 
