@@ -89,7 +89,7 @@ E087,Kỹ thuật Sinh học,program,,clarify,BF1;BF-E19,AC8,mo_ho,,duyet
 E088,Kỹ thuật Cơ điện tử,program,,clarify,ME1;ME-E1,AC8,mo_ho,,duyet
 E089,Kỹ thuật Điều khiển - Tự động hoá,program,,clarify,EE2;EE-E8,AC8,mo_ho,,duyet
 E090,Computer Science,program,,clarify,IT1;TROY-IT,AC8,mo_ho,,duyet
-E091,PFIEV,program,,clarify,EE-EP;TE-EP;IT-EP,AC8,mo_ho,Q64; anh chốt có IT-EP,duyet
+E091,PFIEV,program,,group,pfiev,AC2,mo_ho,người dùng chốt 2026-12-02 (PLAN B14 Q1 a): nhóm pfiev theo đề án 2026; thay nhãn cũ hỏi lại 3 ngành,duyet
 E092,Việt Pháp,program,,clarify,IT-EP;EE-EP;TE-EP,AC8,mo_ho,Q58,duyet
 E093,Troy,program,2025,clarify,TROY-IT;TROY-BA,AC8,mo_ho,,duyet
 E094,Tự động hóa,program,,clarify,EE2;EE-E8;EE-EP,AC8,mo_ho,,duyet
@@ -133,7 +133,7 @@ E131,chương trình đào tạo quốc tế,program,,group,lien_ket,AC2,nhom_ct
 E132,hệ đại trà,program,,group,chuan,AC2,nhom_ct,người dùng chốt 2026-12-02: đại trà = chuẩn (cần alias); đang sai: not_found,duyet
 E133,chương trình xyz,program,,not_found,,AC2,nhom_ct,B14: đang ra nhóm elitech,duyet
 E134,chương trình abc,program,,not_found,,AC2,nhom_ct,B14: đang ra nhóm elitech,duyet
-E135,chương trình Nhật,program,,unique,IT-E6,AC2,nhom_ct,B14: đang ra nhóm elitech; Việt Nhật → IT-E6,duyet
+E135,chương trình Nhật,program,,clarify,ET-E9;IT-E6;ME-NUT,AC8,nhom_ct,người dùng chốt 2026-12-02 (Q2 plan B14): 3 ngành gắn tiếng Nhật → hỏi lại; B14: đang ra nhóm elitech,duyet
 E136,chương trình Việt Nhật,program,,unique,IT-E6,AC2,nhom_ct,đang SAI: ra nhóm pfiev (Việt Pháp),duyet
 E137,chương trình đào tạo kép,program,,not_found,,AC2,nhom_ct,đang đúng,duyet
 E138,chương trình Troy,program,,unique,TROY-IT,AC2,nhom_ct,đang sai: not_found (Troy riêng thì đúng),duyet

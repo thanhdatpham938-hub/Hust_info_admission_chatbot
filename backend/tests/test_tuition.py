@@ -73,7 +73,8 @@ async def test_t4_05_elitech_tach_don_vi(dbctx):
 
 async def test_t4_05b_pfiev_lay_het(dbctx):
     res = await call(dbctx, program_group="PFIEV")
-    assert res.status != Status.AMBIGUOUS and set(progs(res)) == {"EE-EP", "IT-EP", "TE-EP"}
+    # Nguoi dung chot 2026-12-02 (PLAN B14 Q1 a): nhom PFIEV theo de an 2026, IT-EP thuoc ELITECH
+    assert res.status != Status.AMBIGUOUS and set(progs(res)) == {"EE-EP", "TE-EP"}
     assert [s.unit for s in res.data.stats] == ["triệu đồng/năm"]
 
 

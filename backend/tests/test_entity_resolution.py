@@ -143,9 +143,40 @@ def test_nhom_elitech(ctx):
     assert r.status == "group" and r.group_code == "elitech" and len(r.codes) == 26
 
 
-def test_ma_nhom_noi_bo_khong_phai_khoa_tra(ctx):
-    """'pfiev' la ma nhom tu dat; PFIEV phai ra 3 nganh anh da chot, khong ra nhom."""
-    assert codes(ctx, "PFIEV") == ("clarify", {"EE-EP", "TE-EP", "IT-EP"})
+def test_pfiev_la_ca_nhom_theo_de_an_2026(ctx):
+    """Nguoi dung chot 2026-12-02 (PLAN B14, Q1 a — thay quyet dinh cu gop IT-EP): PFIEV = nhom pfiev theo de an
+    2026 (EE-EP, TE-EP); IT-EP thuoc ELITECH."""
+    r = ctx.resolve("PFIEV", "program")
+    assert (r.status, r.group_code, set(r.codes)) == ("group", "pfiev", {"EE-EP", "TE-EP"})
+
+
+# ---------------------------------------------------------------- B14 (PLAN - B14 nhom chuong trinh (v1))
+@pytest.mark.parametrize("mention,group", [("các ngành Elitech", "elitech"), ("hệ đại trà", "chuan")])
+def test_bo_chu_dau_chung_roi_khop_chinh_xac(ctx, mention, group):
+    """S1: ca cum truot -> bo chu dau chung -> khop CHINH XAC alias co san, khong phai doan mo."""
+    r = ctx.resolve(mention, "program")
+    assert (r.status, r.group_code, r.matched_by) == ("group", group, "exact")
+
+
+def test_ca_cum_khop_duoc_thi_khong_bo_chu_dau(ctx):
+    """'kỹ sư chất lượng cao' la alias co san (3 nganh PFIEV cu, hoi lai) — khong duoc bo 'kỹ sư' roi khop thu khac."""
+    assert codes(ctx, "kỹ sư chất lượng cao")[0] == "clarify"
+
+
+def test_chuong_trinh_tu_la_khong_doan(ctx):
+    """S2: hai chu 'chuong trinh' khong duoc keo diem fuzzy qua nguong."""
+    assert codes(ctx, "chương trình xyz") == ("not_found", set())
+
+
+def test_fuzzy_nhom_hoa_diem_voi_nganh_thi_hoi_lai(ctx):
+    """S3: luoi an toan o _decide — nhom chi thang khi dung dau va hon ung vien khac >= CLOSE_MARGIN."""
+    from app.entity_resolution.index import Entry
+    from app.entity_resolution.resolver import Resolution, _decide
+    group = Entry(code="elitech", entity_type="program_group", resolution="group", kind="name", text="x")
+    prog = Entry(code="IT-E6", entity_type="program", resolution="unique", kind="name", text="y")
+    res = _decide(Resolution("x", "program", "not_found"), [(group, 90.0), (prog, 88.0)], "fuzzy", ctx.aliases,
+                  {2026})
+    assert res.status == "clarify" and res.group_code is None
 
 
 def test_toeic_la_ca_4_ky_nang(ctx):
