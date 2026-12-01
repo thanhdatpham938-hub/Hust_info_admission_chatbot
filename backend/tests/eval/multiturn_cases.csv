@@ -1,0 +1,25 @@
+hoi_thoai,luot,cau,tool_ky_vong,tham_so_ky_vong,phai_co,khong_duoc_co,ghi_chu,duyet
+H01,1,Điểm chuẩn IT1 năm 2024?,admission_scores,programs=IT1;years=2024,"28,53",,PRD 14 ví dụ,duyet
+H01,2,Thế còn 2025?,admission_scores,programs=IT1;years=2025,"29,19",,kế thừa ngành; đổi năm,duyet
+H01,3,Học phí ngành này bao nhiêu?,tuition_fees,programs=IT1;years=,triệu,,khác tool: chỉ mang ngành; không mang năm (C3),duyet
+H02,1,Điểm chuẩn Kỹ thuật máy tính năm 2025?,admission_scores,programs=IT2;years=2025,"28,83",,,duyet
+H02,2,Còn IT1 thì sao?,admission_scores,programs=IT1;years=2025,"29,19","28,83",đổi ngành; giữ năm,duyet
+H03,1,Điểm chuẩn IT1 năm 2025?,admission_scores,programs=IT1;years=2025,"29,19",,,duyet
+H03,2,Sinh viên bị cảnh báo học tập khi nào?,rag_search,programs=;years=,cảnh báo,IT1,đổi chủ đề không tham chiếu: KHÔNG mang ngành / năm (PRD 14 reset),duyet
+H04,1,Học phí ngành IT1?,tuition_fees,programs=IT1,triệu,,,duyet
+H04,2,Điểm chuẩn ngành Y đa khoa của Đại học Y Hà Nội?,-,,Bách khoa,,trường khác: từ chối,duyet
+H04,3,Thế còn điểm chuẩn ngành đó năm 2025?,admission_scores,programs=IT1;years=2025,"29,19",,từ chối giữ ngữ cảnh (M10),duyet
+H05,1,Điểm chuẩn kỹ thuật ô tô năm 2025?,admission_scores,,TE1;;TE-E2,,mơ hồ: hỏi lại,duyet
+H05,2,TE1,admission_scores,programs=TE1;years=2025,"27,03",,chọn (đường tắt không gọi Router),duyet
+H05,3,Còn năm 2024?,admission_scores,programs=TE1;years=2024,"26,99",,ngành đã chọn thành ngữ cảnh,duyet
+H06,1,Chỉ tiêu ngành IT2 năm 2026?,program_info,programs=IT2;years=2026,200,,,duyet
+H06,2,cảm ơn nhé,-,,Không có gì,,câu chào giữa chừng (đợt 1),duyet
+H06,3,Thế còn năm 2025?,program_info,programs=IT2;years=2025,200,,cảm ơn không xoá ngữ cảnh,duyet
+H07,1,What was the cut-off score for IT1 in 2025?,admission_scores,programs=IT1;years=2025,"29.19|29,19",,tiếng Anh,duyet
+H07,2,And in 2024?,admission_scores,programs=IT1;years=2024,"28.53|28,53",,tiếng Anh kế thừa ngành,duyet
+H08,1,Điểm chuẩn IT1 năm 2025 theo phương thức đánh giá tư duy?,admission_scores,programs=IT1;years=2025;methods=DGTD,"83,39",,,duyet
+H08,2,Ngành này học những gì?,program_info,programs=IT1;years=,,,khác tool: không mang năm và phương thức (C3),duyet
+H09,1,So sánh điểm chuẩn IT1 và IT2 năm 2025,admission_scores,programs=IT1+IT2;years=2025,"29,19;;28,83",,,duyet
+H09,2,Năm 2024 thì sao?,admission_scores,programs=IT1+IT2;years=2024,"28,53;;28,48",,kế thừa cả hai ngành,duyet
+H10,1,Thế còn năm 2025?,-,,,,đầu hội thoại không có ngữ cảnh: hỏi lại; không đoán ngành,duyet
+H10,2,Điểm chuẩn IT2,admission_scores,programs=IT2;years=,,,không tự thêm năm 2025 từ lượt trước,duyet
