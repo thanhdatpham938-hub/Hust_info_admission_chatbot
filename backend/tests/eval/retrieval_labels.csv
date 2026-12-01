@@ -1,0 +1,78 @@
+qid,cau,tai_lieu,doan_dung,muc_do,ghi_chu,duyet
+Q1,Năm 2026 trường có những phương thức tuyển sinh chính thức nào?,de_an_tuyen_sinh_2026,dean2026::m2-1|dean2026::m1,du,,duyet
+Q2,Xét tuyển tài năng (XTTN) gồm những diện nào? Khi nào trường bắt đầu mở cổng đăng ký?,qui-dinh-ve-xttn-nam-2026-ky,xttn2026::d1|xttn2026::d5k1,mot_phan,các diện ở Điều 1; ngày mở cổng có thể không ghi trong quy định,duyet
+Q3,Em được giải Ba học sinh giỏi cấp tỉnh môn Toán thì có thuộc diện xét tuyển thẳng không?,qui-dinh-ve-xttn-nam-2026-ky,xttn2026::d4k1|xttn2026::d2k2-1,du,HSG tỉnh thuộc diện 1.3 (Điều 4) chứ không phải tuyển thẳng 1.1,duyet
+Q5,Có chứng chỉ IELTS 6.5 thì nộp hồ sơ Xét tuyển tài năng diện 1.2 hay 1.3 sẽ có lợi thế hơn?,qui-dinh-ve-xttn-nam-2026-ky,xttn2026::d3k3|xttn2026::d4k3-3,du,,duyet
+Q6,Kỳ thi Đánh giá tư duy (TSA) thường tổ chức mấy đợt một năm và kết quả thi được bảo lưu trong bao lâu?,trang_tuyen_sinh;tsa_quyche,ts::tsa-gioi-thieu-6|ts::tsa-gioi-thieu-en-1|tsa2024::d4,mot_phan,số đợt có; thời hạn bảo lưu cần kiểm,duyet
+Q7,Cấu trúc bài thi Đánh giá tư duy (TSA) gồm những phần nào? Thời gian làm bài là bao lâu?,trang_tuyen_sinh,ts::tsa-gioi-thieu-2|ts::tsa-gioi-thieu-3,du,như S20,duyet
+Q8,"Đăng ký thi ĐGTD ở đâu, lệ phí thi là bao nhiêu và thi ở những tỉnh thành nào?",trang_tuyen_sinh,ts::tsa-gioi-thieu-6|ts::tsa-gioi-thieu-en-3|tsa2024::d7,mot_phan,địa điểm có; lệ phí cần kiểm,duyet
+Q10,Trường có tính hệ số 2 đối với môn chính (ví dụ Toán hoặc Tiếng Anh) khi xét tuyển theo điểm thi THPT không?,de_an_tuyen_sinh_2026;trang_tuyen_sinh,dean2026::m3-1|ts::diem-chuan-2026-4,du,,duyet
+Q11,Công thức tính điểm xét tuyển (ĐXT) theo điểm thi THPT của Bách khoa được quy định thế nào?,de_an_tuyen_sinh_2026,dean2026::m3-1,du,,duyet
+Q12,Công thức tính điểm xét tuyển theo kỳ thi ĐGTD (TSA) có cộng điểm ưu tiên đối tượng và khu vực không?,de_an_tuyen_sinh_2026;trang_tuyen_sinh,dean2026::m2-2|ts::diem-chuan-2026-4,du,,duyet
+Q13,Chứng chỉ SAT hoặc ACT tối thiểu bao nhiêu điểm thì đủ điều kiện nộp hồ sơ Xét tuyển tài năng?,qui-dinh-ve-xttn-nam-2026-ky,xttn2026::d3k1,du,,duyet
+Q14,Phỏng vấn Xét tuyển tài năng diện 1.3 thường hỏi những gì? Làm sao để chuẩn bị tốt?,qui-dinh-ve-xttn-nam-2026-ky,xttn2026::d4k4|xttn2026::d4k1,mot_phan,có cách chấm phỏng vấn; không có câu hỏi mẫu,duyet
+Q15,Em thi học sinh giỏi quốc gia nhưng không đạt giải thì có được ưu tiên cộng điểm hay xét tuyển gì không?,qui-dinh-ve-xttn-nam-2026-ky,xttn2026::d4k1|xttn2026::d4k3-1,du,,duyet
+Q16,Trường có giới hạn số lượng nguyện vọng đăng ký xét tuyển của mỗi thí sinh không?,de_an_tuyen_sinh_2026;qui-dinh-ve-xttn-nam-2026-ky,xttn2026::d2k2-1|xttn2026::d5k2,mot_phan,chỉ có số nguyện vọng của diện 1.1,duyet
+Q17,"Sau khi biết điểm thi THPT hoặc điểm thi ĐGTD, em có được thay đổi thứ tự nguyện vọng không?",de_an_tuyen_sinh_2026,,khong,không có trong đề án 2026,duyet
+Q18,Điều kiện học bạ tối thiểu để nộp hồ sơ vào HUST là gì? Có yêu cầu điểm trung bình các môn học không?,de_an_tuyen_sinh_2026;qui-dinh-ve-xttn-nam-2026-ky,dean2026::m1.2|dean2026::m1.3|xttn2026::d3k1|xttn2026::d4k1,du,,duyet
+Q19,Học sinh các trường THPT chuyên có được ưu tiên cộng điểm hay có phương thức xét tuyển riêng không?,qui-dinh-ve-xttn-nam-2026-ky,xttn2026::d4k1|xttn2026::d4k3-1,du,,duyet
+Q20,Điểm ưu tiên khu vực và đối tượng được tính như thế nào trong phương thức xét điểm thi ĐGTD?,de_an_tuyen_sinh_2026;trang_tuyen_sinh,dean2026::m2-2|ts::diem-chuan-2026-3|ts::diem-chuan-2025-5,du,,duyet
+Q21,Quy trình xác nhận nhập học trực tuyến trên hệ thống của Bộ GD&ĐT và hệ thống riêng của HUST gồm những bước nào?,So_tay_sinh_vien_2026,,khong,sổ tay không có quy trình xác nhận nhập học,duyet
+Q22,Em có thể đăng ký đồng thời cả phương thức Xét tuyển tài năng và xét điểm thi ĐGTD được không?,de_an_tuyen_sinh_2026,dean2026::m2-1,mot_phan,không nói rõ đăng ký đồng thời,duyet
+Q23,Hồ sơ Xét tuyển tài năng cần chuẩn bị những giấy tờ gì? Có cần phải nộp bản cứng về trường không?,qui-dinh-ve-xttn-nam-2026-ky,xttn2026::d5k1,mot_phan,,duyet
+Q24,Nếu đã trúng tuyển diện Xét tuyển tài năng thì em có cần thi tốt nghiệp THPT để lấy điểm xét tuyển nữa không?,de_an_tuyen_sinh_2026,dean2026::m1.1|dean2026::m1.3|dean2026::m1,mot_phan,,duyet
+Q25,Bách khoa Hà Nội có xét tuyển hoàn toàn bằng học bạ THPT (không kèm điều kiện chứng chỉ) không?,de_an_tuyen_sinh_2026,dean2026::m2-1|dean2026::m1,mot_phan,suy ra từ danh sách phương thức,duyet
+Q35,Tại sao điểm chuẩn của các chương trình Elitech đôi khi lại thấp hơn chương trình chuẩn cùng ngành?,de_an_tuyen_sinh_2026;trang_tuyen_sinh,,khong,không có lý giải vì sao điểm Elitech thấp hơn,duyet
+Q39,Điểm chuẩn ngành Tiếng Anh chuyên nghiệp quốc tế (FL2) được tính theo thang điểm 30 hay 40?,de_an_tuyen_sinh_2026,dean2026::m3-1|dean2026::m4,mot_phan,,duyet
+Q41,Điểm chuẩn phương thức xét điểm ĐGTD có được cộng điểm quy đổi từ chứng chỉ IELTS không?,de_an_tuyen_sinh_2026,dean2026::m3-2,du,"IELTS quy đổi điểm môn tiếng Anh khi xét THPT, không phải ĐGTD",duyet
+Q42,Tỷ lệ chỉ tiêu phân bổ giữa phương thức thi THPT và thi ĐGTD là bao nhiêu phần trăm?,de_an_tuyen_sinh_2026,,khong,không có tỷ lệ phân bổ chỉ tiêu theo phương thức,duyet
+Q44,Phổ điểm thi Đánh giá tư duy (TSA) năm gần nhất dao động tập trung ở mức bao nhiêu điểm?,trang_tuyen_sinh,,khong,không có phổ điểm TSA,duyet
+Q48,Lộ trình tăng học phí của Bách khoa được quy định thế nào? Có cam kết không tăng quá mức quy định của Nhà nước không?,de_an_tuyen_sinh_2024,dean2024::m1.10|dean2024::m2.9,du,,duyet
+Q50,Học bổng Khuyến khích học tập (KKHT) của trường gồm những mức nào? Điều kiện CPA và điểm rèn luyện là bao nhiêu?,kkht_2022,kkht2022::d3|kkht2022::d4,du,,duyet
+Q51,Học bổng Trần Đại Nghĩa dành cho những đối tượng nào và mức hỗ trợ học phí là bao nhiêu?,So_tay_sinh_vien_2026,sotay2026::p32-3|sotay2026::p32-4|sotay2026::p32-1,du,,duyet
+Q52,HUST có những chương trình học bổng doanh nghiệp hay học bổng cựu sinh viên nào dành cho tân sinh viên không?,So_tay_sinh_vien_2026,sotay2026::p31-1,du,,duyet
+Q53,Tân sinh viên đạt thủ khoa đầu vào các phương thức xét tuyển có được học bổng đặc biệt không?,So_tay_sinh_vien_2026,,khong,không có học bổng thủ khoa,duyet
+Q54,Cách đóng học phí theo kỳ của trường ra sao? Có tính dựa trên số tín chỉ thực tế đăng ký học hay thu cào bằng?,QCDT_2025_5445_QD-DHBK,qcdt2025::d9,mot_phan,nghĩa vụ nộp và rút học phần; không nói cách tính theo tín chỉ,duyet
+Q55,Sinh viên có phải đóng thêm tiền học phí cho các học phần Giáo dục quốc phòng và Thể chất không?,QCDT_2025_5445_QD-DHBK,,khong,quy chế không nói học phí GDQP / GDTC,duyet
+Q56,HUST có chính sách hỗ trợ vay vốn học tập lãi suất thấp hoặc không lãi suất cho sinh viên khó khăn không?,So_tay_sinh_vien_2026,sotay2026::p27-2|sotay2026::p27-3|sotay2026::p27-4|sotay2026::p27-5,du,,duyet
+Q57,"Đối tượng chính sách (hộ nghèo, con thương binh...) được miễn giảm học phí tại trường theo quy trình thủ tục nào?",So_tay_sinh_vien_2026,sotay2026::p26-2|sotay2026::p26-1,du,,duyet
+Q59,"Chi phí sinh hoạt, ăn ở trung bình khi học tập tại khu vực quanh Bách khoa Hà Nội khoảng bao nhiêu một tháng?",So_tay_sinh_vien_2026,sotay2026::p92-1|sotay2026::p92-2,mot_phan,không có con số chi phí trung bình,duyet
+Q60,Học phí khi đăng ký học lại hoặc học cải thiện điểm có bị nhân hệ số cao hơn học lần đầu không?,QCDT_2025_5445_QD-DHBK,,khong,quy chế không nói hệ số học phí học lại,duyet
+Q61,Chương trình chất lượng cao Elitech khác chương trình đào tạo Chuẩn ở những điểm cơ bản nào?,de_an_tuyen_sinh_2026,dean2026::m4,mot_phan,,duyet
+Q62,Học chương trình Elitech có bắt buộc phải học và thi bằng tiếng Anh hoàn toàn ngay từ năm thứ nhất không?,QCDT_2025_5445_QD-DHBK,qcdt2025::d2k4,mot_phan,,duyet
+Q68,Sinh viên đang học chương trình chuẩn có thể thi hoặc nộp đơn chuyển sang hệ Elitech được không?,QCDT_2025_5445_QD-DHBK,qcdt2025::d17,du,,duyet
+Q69,Bằng Kỹ sư (chương trình chuyên sâu nghề nghiệp) và bằng Cử nhân của Bách khoa khác nhau thế nào về thời gian học?,QCDT_2025_5445_QD-DHBK,qcdt2025::d2k6,du,,duyet
+Q70,Chương trình tích hợp Cử nhân - Thạc sĩ hoạt động thế nào? Học trong bao lâu thì lấy được cả 2 bằng?,QCDT_2025_5445_QD-DHBK,qcdt2025::d2k3|qcdt2025::d2k6,du,,duyet
+Q71,"Sinh viên chương trình Elitech có được ưu tiên về phòng học điều hòa, giảng viên hay quy mô lớp học nhỏ hơn không?",So_tay_sinh_vien_2026,,khong,không có ưu tiên phòng học / quy mô lớp,duyet
+Q73,"Những ngành mới mở năm 2026 như Hoá học Mỹ phẩm (CH-E20), Kế toán (EM-E17) có gì đặc biệt để thu hút thí sinh?",gioi_thieu_truong_khoa,,khong,giới thiệu đơn vị không nói về ngành mới CH-E20 / EM-E17,duyet
+Q74,Chương trình liên kết đào tạo quốc tế dạng 2+2 hoặc 3+1 hoạt động như thế nào?,gioi_thieu_truong_khoa,donvi::soict-7,mot_phan,chỉ có song bằng 3+1 của Trường CNTT,duyet
+Q76,Các chuyên ngành của Khoa Ngoại ngữ đào tạo những gì? Tiếng Anh khoa học kỹ thuật khác gì ngôn ngữ Anh thông thường?,gioi_thieu_truong_khoa,donvi::sofl-1|donvi::sofl-2|donvi::sofl-3|donvi::sofl-4,mot_phan,,duyet
+Q77,Đăng ký học chương trình liên kết đào tạo quốc tế (hệ SIE) có bắt buộc phải đi du học ở giai đoạn sau không?,gioi_thieu_truong_khoa,,khong,,duyet
+Q79,Các chương trình đào tạo quốc tế của Viện Đào tạo Quốc tế (SIE) có yêu cầu phỏng vấn đầu vào không?,de_an_tuyen_sinh_2026,dean2026::m1.3|dean2026::m3-2,mot_phan,,duyet
+Q81,Trường áp dụng quy chế đào tạo theo tín chỉ như thế nào? Một năm học có tối đa bao nhiêu học kỳ?,QCDT_2025_5445_QD-DHBK,qcdt2025::d3,du,,duyet
+Q82,"Điều kiện về điểm CPA tối thiểu để sinh viên không bị rơi vào các mức cảnh cáo học tập (mức 1, 2, 3) là gì?",QCDT_2025_5445_QD-DHBK,qcdt2025::d19,du,"cảnh báo xét theo số TC không đạt, không theo CPA",duyet
+Q83,Sinh viên Bách khoa bị buộc thôi học trong những trường hợp vi phạm quy chế học tập nào?,QCDT_2025_5445_QD-DHBK,qcdt2025::d19|qcdt2025::d16,du,,duyet
+Q84,Chuẩn đầu ra tiếng Anh (TOEIC/IELTS) để được nhận đồ án tốt nghiệp và xét tốt nghiệp của chương trình chuẩn là gì?,Quy_dinh_ngoai_ngu_K71_2026,nnk71::d5,mot_phan,mức cụ thể nằm ở phụ lục,duyet
+Q85,Nếu chưa đạt chuẩn tiếng Anh đầu vào (qua bài thi phân loại của trường) thì có được học các môn chuyên ngành không?,QCDT_2025_5445_QD-DHBK;Quy_dinh_ngoai_ngu_K71_2026,nnk71::d2|nnk71::d4,mot_phan,,duyet
+Q86,Cách tính điểm trung bình học kỳ (GPA) và điểm trung bình tích lũy (CPA) theo thang điểm 4 của HUST?,QCDT_2025_5445_QD-DHBK,qcdt2025::d7,du,,duyet
+Q87,"Quy định về học cải thiện điểm và học bù, học lại như thế nào? Điểm thi lần sau có thay thế hoàn toàn điểm lần trước không?",QCDT_2025_5445_QD-DHBK,qcdt2025::d5k8,du,,duyet
+Q88,Sinh viên có thể đăng ký học vượt để hoàn thành chương trình và tốt nghiệp sớm hơn thời gian thiết kế không?,QCDT_2025_5445_QD-DHBK,qcdt2025::d3,du,,duyet
+Q89,Quy trình đăng ký lớp học phần (đăng ký tín chỉ) diễn ra thế nào? Có giải pháp nào khi lớp bị hết chỗ không?,QCDT_2025_5445_QD-DHBK;So_tay_sinh_vien_2026,qcdt2025::d10k1|qcdt2025::d10k3|sotay2026::p15-4,du,,duyet
+Q90,"Hình thức và quy chế tổ chức thi giữa kỳ, cuối kỳ tại HUST có gì khác biệt so với các trường đại học khác?",QCDT_2025_5445_QD-DHBK,qcdt2025::d6|qcdt2025::d5k2,mot_phan,không có so sánh với trường khác,duyet
+Q91,Điều kiện để sinh viên được phép đăng ký học song bằng (bằng đại học thứ hai) là gì? Yêu cầu CPA tích lũy bao nhiêu?,QCDT_2025_5445_QD-DHBK,qcdt2025::d18,du,,duyet
+Q92,Thời gian tối đa được phép kéo dài khóa học đối với chương trình Cử nhân và Kỹ sư là bao nhiêu năm?,QCDT_2025_5445_QD-DHBK,qcdt2025::d3,du,như S16,duyet
+Q93,Điểm rèn luyện của sinh viên được đánh giá dựa trên những tiêu chí nào và ảnh hưởng thế nào đến việc xét học bổng?,So_tay_sinh_vien_2026,sotay2026::p18-1|sotay2026::p18-2|sotay2026::p18-4,du,,duyet
+Q94,Thủ tục xin bảo lưu kết quả học tập để đi nghĩa vụ quân sự hoặc điều trị bệnh cần những giấy tờ gì?,So_tay_sinh_vien_2026,,khong,sổ tay không có thủ tục bảo lưu,duyet
+Q95,Sinh viên năm thứ nhất có được phép xin chuyển ngành học nếu thấy không phù hợp không? Điều kiện kèm theo là gì?,QCDT_2025_5445_QD-DHBK,qcdt2025::d17,du,như S18,duyet
+Q106,"Sinh viên tốt nghiệp các ngành thuộc Trường Vật liệu thường đầu quân cho các doanh nghiệp, nhà máy thuộc lĩnh vực nào?",gioi_thieu_truong_khoa,donvi::smse-1|donvi::smse-2,mot_phan,,duyet
+Q109,"Bằng Cử nhân/Kỹ sư Công nghệ thông tin của HUST có được các nước phát triển như Nhật Bản, Mỹ công nhận trực tiếp không?",gioi_thieu_truong_khoa,,khong,không có thông tin công nhận bằng ở nước ngoài,duyet
+Q111,Ký túc xá của Bách khoa Hà Nội có bao nhiêu chỗ ở cho tân sinh viên khóa mới? Chi phí phòng ở là bao nhiêu?,So_tay_sinh_vien_2026,sotay2026::p91-1,mot_phan,không có số chỗ / giá phòng,duyet
+Q112,Đối tượng sinh viên nào được ưu tiên duyệt hồ sơ ở Ký túc xá HUST? Tân sinh viên tỉnh xa có dễ đăng ký không?,So_tay_sinh_vien_2026,sotay2026::p91-1,mot_phan,,duyet
+Q113,Thư viện Tạ Quang Bửu phục vụ sinh viên tự học vào những khung giờ nào? Cần điều kiện gì để mượn sách mang về?,So_tay_sinh_vien_2026,sotay2026::p46-1|sotay2026::p46-2,mot_phan,nội quy chỉ có mã QR,duyet
+Q114,"Bách khoa Hà Nội có những câu lạc bộ (CLB) học thuật, kỹ năng hay văn nghệ nào nổi bật dành cho sinh viên?",So_tay_sinh_vien_2026,sotay2026::p23-1|sotay2026::p23-2|sotay2026::p23-3,du,,duyet
+Q115,Hoạt động Nghiên cứu khoa học (NCKH) trong sinh viên được tổ chức thế nào? Có được cộng điểm học tập hay điểm rèn luyện không?,QCDT_2025_5445_QD-DHBK;So_tay_sinh_vien_2026,sotay2026::p24-1|sotay2026::p20-1-1,mot_phan,,duyet
+Q116,Sinh viên năm thứ nhất có được đăng ký gửi xe máy trong khuôn viên trường không? Giá vé gửi xe theo tháng là bao nhiêu?,So_tay_sinh_vien_2026,sotay2026::p95-4,mot_phan,không có giá vé tháng,duyet
+Q117,"Khuôn viên trường rất rộng, làm thế nào để di chuyển giữa các tòa nhà (như tòa D, tòa B, tòa C) kịp giờ chuyển tiết học?",So_tay_sinh_vien_2026,,khong,,duyet
+Q118,Tân sinh viên có bắt buộc phải tham gia đầy đủ Tuần sinh hoạt công dân đầu khóa học không? Nếu vắng mặt thì xử lý thế nào?,So_tay_sinh_vien_2026,sotay2026::p11-2,mot_phan,chỉ nhắc có hoạt động sinh hoạt công dân,duyet
+Q119,"Trường có trạm y tế riêng không và chính sách đăng ký, sử dụng Bảo hiểm y tế bắt buộc cho sinh viên được triển khai ra sao?",So_tay_sinh_vien_2026,sotay2026::p11-2|sotay2026::p57-1,mot_phan,,duyet
+Q120,"Hoạt động tình nguyện (Mùa hè xanh, Tiếp sức mùa thi) của Đoàn thanh niên - Hội sinh viên HUST có những điểm gì đặc sắc?",So_tay_sinh_vien_2026,sotay2026::p52-1|sotay2026::p53-1,mot_phan,,duyet
