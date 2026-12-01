@@ -25,9 +25,8 @@ CASES = ROOT / "backend" / "tests" / "eval" / "entity_cases.csv"
 OUT = ROOT / "docs" / "ghi_chu" / f"{date.today()} - Do AC2 AC8.md"
 
 
-def main() -> int:
-    ctx = ToolContext.from_tables(build_db.build_rows())
-    rows = list(csv.DictReader(CASES.open(encoding="utf-8-sig", newline="")))
+def score_cases(ctx: ToolContext, rows: list[dict]) -> list[dict]:
+    """Cham tung ca (dung chung voi scripts/eval_all.py): ok = dung trang thai VA dung tap ma; asked = co hoi lai."""
     results = []
     for r in rows:
         years = [int(r["year"])] if r["year"] else None
@@ -38,6 +37,13 @@ def main() -> int:
         results.append({**r, "got_status": res.status, "got_codes": ";".join(sorted(got_codes)),
                         "matched_by": res.matched_by or "-",
                         "ok": status_ok and got_codes == want_codes, "asked": res.status == "clarify"})
+    return results
+
+
+def main() -> int:
+    ctx = ToolContext.from_tables(build_db.build_rows())
+    rows = list(csv.DictReader(CASES.open(encoding="utf-8-sig", newline="")))
+    results = score_cases(ctx, rows)
 
     ac2 = [x for x in results if x["ac"] == "AC2"]
     ac8 = [x for x in results if x["ac"] == "AC8"]
