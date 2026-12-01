@@ -120,3 +120,21 @@ E118,A-Level,method,,unique,XTTN_1.2,AC2,viet_tat,QĐ XTTN 2026 Điều 1 khoả
 E119,AP,method,,unique,XTTN_1.2,AC2,viet_tat,QĐ XTTN 2026 Điều 1 khoản b,duyet
 E120,IB,method,,unique,XTTN_1.2,AC2,viet_tat,QĐ XTTN 2026 Điều 1 khoản b,duyet
 E121,IELTS,method,,not_found,,AC2,mo_ho,Cố ý không nhận: IELTS dùng ở cả diện 1.2 và 1.3 và TSA,duyet
+E122,chương trình PFIEV,program,,group,pfiev,AC2,nhom_ct,đang đúng; hai cách sửa B14 thử 30/11 làm hỏng ca này,duyet
+E123,chuong trinh pfiev,program,,group,pfiev,AC2,nhom_ct,không dấu; đang đúng,duyet
+E124,chương trình Việt Pháp,program,,group,pfiev,AC2,nhom_ct,đang đúng,duyet
+E125,kỹ sư PFIEV,program,,group,pfiev,AC2,nhom_ct,đang sai: not_found,duyet
+E126,PFIEV,program,,group,pfiev,AC2,nhom_ct,người dùng chốt 2026-12-02: PFIEV riêng = cả nhóm (IT-EP không thuộc PFIEV); đang sai: hỏi lại 3 ngành,duyet
+E127,chương trình chất lượng cao,program,,group,elitech,AC2,nhom_ct,đang đúng,duyet
+E128,CTTT,program,,group,elitech,AC2,nhom_ct,viết tắt; đang đúng,duyet
+E129,các ngành Elitech,program,,group,elitech,AC2,nhom_ct,đang sai: not_found,duyet
+E130,chương trình liên kết quốc tế,program,,group,lien_ket,AC2,nhom_ct,đang đúng,duyet
+E131,chương trình đào tạo quốc tế,program,,group,lien_ket,AC2,nhom_ct,đang đúng nhờ fuzzy; cách sửa bỏ chữ chương trình có thể làm hỏng,duyet
+E132,hệ đại trà,program,,group,chuan,AC2,nhom_ct,người dùng chốt 2026-12-02: đại trà = chuẩn (cần alias); đang sai: not_found,duyet
+E133,chương trình xyz,program,,not_found,,AC2,nhom_ct,B14: đang ra nhóm elitech,duyet
+E134,chương trình abc,program,,not_found,,AC2,nhom_ct,B14: đang ra nhóm elitech,duyet
+E135,chương trình Nhật,program,,unique,IT-E6,AC2,nhom_ct,B14: đang ra nhóm elitech; Việt Nhật → IT-E6,duyet
+E136,chương trình Việt Nhật,program,,unique,IT-E6,AC2,nhom_ct,đang SAI: ra nhóm pfiev (Việt Pháp),duyet
+E137,chương trình đào tạo kép,program,,not_found,,AC2,nhom_ct,đang đúng,duyet
+E138,chương trình Troy,program,,unique,TROY-IT,AC2,nhom_ct,đang sai: not_found (Troy riêng thì đúng),duyet
+E139,PFIEV cơ khí hàng không,program,,unique,TE-EP,AC2,nhom_ct,một ngành; không được thành cả nhóm; đang đúng,duyet
