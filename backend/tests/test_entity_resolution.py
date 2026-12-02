@@ -168,7 +168,7 @@ def test_chuong_trinh_tu_la_khong_doan(ctx):
     assert codes(ctx, "chương trình xyz") == ("not_found", set())
 
 
-def test_fuzzy_nhom_hoa_diem_voi_nganh_thi_hoi_lai(ctx):
+def test_fuzzy_nhom_hoa_diem_voi_nganh_thi_khong_tu_chon(ctx):
     """S3: luoi an toan o _decide — nhom chi thang khi dung dau va hon ung vien khac >= CLOSE_MARGIN."""
     from app.entity_resolution.index import Entry
     from app.entity_resolution.resolver import Resolution, _decide
@@ -176,7 +176,18 @@ def test_fuzzy_nhom_hoa_diem_voi_nganh_thi_hoi_lai(ctx):
     prog = Entry(code="IT-E6", entity_type="program", resolution="unique", kind="name", text="y")
     res = _decide(Resolution("x", "program", "not_found"), [(group, 90.0), (prog, 88.0)], "fuzzy", ctx.aliases,
                   {2026})
-    assert res.status == "clarify" and res.group_code is None
+    assert (res.status, res.group_code, res.codes) == ("not_found", None, [])      # hoa diem: khong doan
+    prog2 = Entry(code="IT-E7", entity_type="program", resolution="unique", kind="name", text="z")
+    res = _decide(Resolution("x", "program", "not_found"), [(group, 90.0), (prog, 88.0), (prog2, 89.0)], "fuzzy",
+                  ctx.aliases, {2026})
+    assert res.status == "clarify" and "elitech" not in res.codes           # review: ma nhom khong lot vao the chon
+
+
+@pytest.mark.parametrize("mention", ["kỹ sư điện", "ky su hoa", "chương trình học", "chương trình đào tạo"])
+def test_bo_chu_dau_khong_khop_chuoi_con(ctx, mention):
+    """Review 2026-12-02: sau khi bo chu dau chi khop CHINH XAC — 'dien' / 'hoa' / 'hoc' / 'dao tao' khong duoc khop
+    vao giua ten nganh khac (truoc B14 cac cum nay deu 'khong nhan ra')."""
+    assert codes(ctx, mention)[0] == "not_found"
 
 
 def test_toeic_la_ca_4_ky_nang(ctx):

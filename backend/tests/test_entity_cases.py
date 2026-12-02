@@ -12,6 +12,8 @@ from app.core.config import ROOT
 
 CASES = [r for r in csv.DictReader((ROOT / "backend" / "tests" / "eval" / "entity_cases.csv")
                                    .open(encoding="utf-8-sig", newline="")) if r["duyet"].strip()]
+
+
 @pytest.mark.parametrize("case", CASES, ids=[f"{c['id']}-{c['mention'].strip()}" for c in CASES])
 def test_ca_da_duyet(ctx, case):
     res = ctx.resolve(case["mention"], case["entity_type"], [int(case["year"])] if case["year"] else None)

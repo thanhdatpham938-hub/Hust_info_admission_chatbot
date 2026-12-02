@@ -24,7 +24,8 @@ CLOSE_MARGIN = 5            # ung vien cach top-1 duoi chung nay diem moi dua va
 MAX_UNDECLARED = 3          # anh chot: ung vien KHONG khai bao (chuoi con/fuzzy) cat con 3
 # Chu dau chung bo khoi CA HAI phia truoc khi cham fuzzy. Do 2026-10-09: "truong y" duoc 86 diem voi moi
 # "truong ..." (chi nho chu "truong"); "truong luat" bi doan thanh Truong Vat lieu ("luat" ~ "lieu").
-GENERIC_LEADS = {"truong", "khoa", "vien", "nganh", "chuong", "trinh"}   # B14 S2: "chuong trinh xyz" keo 85,7 diem
+# B14 S2: "chuong trinh xyz" keo 85,7 diem; "chuong trinh dao tao" (= curriculum) khop 100 vao "lien ket dao tao..."
+GENERIC_LEADS = {"truong", "khoa", "vien", "nganh", "chuong", "trinh", "dao", "tao"}
 
 
 # B14 (S1, PLAN - B14 nhom chuong trinh (v1)): chu dau chung cua cach goi nganh / nhom, bo di roi KHOP LAI chinh
@@ -105,26 +106,33 @@ def resolve(mention: str, entity_type: str, idx: AliasIndex, years: list[int] | 
 
     sub_index = idx.substring_keys()
 
-    def exact_or_substring(k: str) -> Resolution | None:
+    def exact_or_substring(k: str, substring: bool = True) -> Resolution | None:
         # B2 khop chinh xac
         hits = stage([(e, 100.0) for e in idx.exact.get(k, [])])
         if hits:
             return _decide(res, hits, "exact", idx, ys)
         # B3a chuoi con (nguoi dung go mot phan cua ten/alias) — khop NGUYEN TU: "tinh" khong duoc
         # khop vao giua tu khac; go thieu chu ("kinh doan") de B3b fuzzy bat
-        if len(k) >= MIN_SUBSTRING_LEN:
+        if substring and len(k) >= MIN_SUBSTRING_LEN:
             padded = f" {k} "
             hits = stage([(e, fuzz.ratio(k, s)) for s, es in sub_index.items() if padded in f" {s} " for e in es])
             if hits:
                 return _decide(res, hits, "substring", idx, ys)
         return None
 
-    if found := exact_or_substring(key):
+    # Cum CHI gom chu chung ("chuong trinh dao tao", "nganh"): khong co gi cu the de khop chuoi con — "chuong trinh
+    # dao tao" (= curriculum) la chuoi con cua alias "chuong trinh dao tao quoc te" (review B14 2026-12-02)
+    if found := exact_or_substring(key, substring=bool(core(key))):
         return found
-    # B14 (S1): ca cum truot -> bo chu dau chung ("các ngành Elitech" -> "elitech") roi khop CHAC CHAN lan nua.
-    # Thu ca cum TRUOC nen alias co chu dau ("kỹ sư chất lượng cao", "chương trình chuẩn") khong doi.
-    if "program" in types and (rest := strip_group_lead(key)) and (found := exact_or_substring(rest)):
-        return found
+    # B14 (S1): ca cum truot -> bo chu dau chung ("các ngành Elitech" -> "elitech") roi khop CHINH XAC lan nua.
+    # Thu ca cum TRUOC nen alias co chu dau ("kỹ sư chất lượng cao", "chương trình chuẩn") khong doi. KHONG khop
+    # chuoi con (review 2026-12-02): phan con lai ngan ("dien", "hoc", "dao tao") khop vao giua ten nganh khac.
+    # Giu other_years cua ca cum: phan con lai trung ma dong nam khong duoc tat fuzzy cua ca cum.
+    if "program" in types and (rest := strip_group_lead(key)):
+        kept = dict(res.other_years)
+        if found := exact_or_substring(rest, substring=False):
+            return found
+        res.other_years = kept
     # Khop CHINH XAC mot ma nhung ma do khong tuyen nam dang hoi -> nguoi dung go dung ten that, khong go
     # sai. Van cho B3a (chuoi con: "Accounting" -> "Accounting (Advanced Program)" EM-E17) nhung KHONG doan
     # bang fuzzy: do 2026-10-08, "Tieng Han KH&CN" nam 2025 bi fuzzy doan sang FL3 (Tieng Trung KH&CN).
@@ -162,7 +170,13 @@ def _decide(res: Resolution, hits: list[tuple[Entry, float]], how: MatchedBy, id
     res.other_years = {}
     groups = [e for e, _ in hits if e.resolution == "group"]
     if groups and groups[0].entity_type == "program_group" and how == "fuzzy" and not _group_clearly_top(hits):
-        groups = []      # B14 S3: nhom hoa diem voi nganh / nhom khac -> xu ly nhu nganh (hoi lai), khong tu chon nhom
+        # B14 S3: nhom hoa diem voi nganh / nhom khac -> khong tu chon nhom; bo ma nhom khoi ung vien (ma nhom
+        # khong phai ma nganh, lot vao the chon thi tool tra loi). Chi con nhom hoa nhau -> khong doan.
+        groups = []
+        hits = [(e, s) for e, s in hits if e.entity_type != "program_group"]
+        if len({e.code for e, _ in hits}) < 2:          # con 0-1 nganh: van la hoa diem -> khong doan mot nganh
+            res.matched_by = None
+            return res
     if groups and groups[0].entity_type == "program_group":
         g = groups[0].code
         res.status, res.group_code = "group", g

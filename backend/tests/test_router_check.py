@@ -39,8 +39,10 @@ def test_hai_cap_ten_ma(ctx):                          # S09
 def test_router_tu_dich_nhom_thay_bang_cum_bo_quet(ctx):   # S08
     q = "Học phí các chương trình đào tạo quốc tế liên kết (SIE, Troy, Leibniz) được tính như thế nào?"
     calls, fixes = run(ctx, q, [TuitionCall(tool="tuition_fees", args=TuitionInput(program_group="PFIEV"))])
-    assert calls[0].args.program_group == "SIE"
-    assert fixes == ['tuition_fees.program_group: "PFIEV" → "SIE"']
+    # B14 (2026-12-02): alias "Chương trình đào tạo quốc tế" -> bo quet lay cum dai hon "SIE"; cung nhom lien_ket
+    got = calls[0].args.program_group
+    assert got == "chương trình đào tạo quốc tế" and ctx.resolve(got, "program").group_code == "lien_ket"
+    assert fixes == ['tuition_fees.program_group: "PFIEV" → "chương trình đào tạo quốc tế"']
 
 
 def test_ten_chinh_truong_o_o_truong_khoa_bi_bo(ctx):      # S04
