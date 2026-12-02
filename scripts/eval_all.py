@@ -153,16 +153,20 @@ async def collect_router(cases: list[dict], picks: list[dict], ctx, cache: dict,
     pick_hit = [r for r in picks if "error" not in by[r["id"]]]
     src, d = "phát lại cache Router", day.isoformat()
     intent_ok = lambda r: by[r["id"]].get("intent") == r["expected_intent"]
-    out_scope = [r for r in hit if r["expected_intent"] in ("OTHER_UNIVERSITY", "GENERAL_OFF_TOPIC")]
+    refusal = ("OTHER_UNIVERSITY", "GENERAL_OFF_TOPIC")
+    out_scope = [r for r in hit if r["expected_intent"] in refusal]
+    miss_of = lambda want: sum(r["expected_intent"] in want for r in cases) - sum(
+        r["expected_intent"] in want for r in hit)
     refused = lambda r: by[r["id"]].get("intent") in ("OTHER_UNIVERSITY", "GENERAL_OFF_TOPIC")
     announce = [r for r in hit if r["expected_intent"] == "ANNOUNCEMENT_QUERY"]
     return [
         _ratio_row("AC3", "Intent Router", hit, intent_ok, 0.95, src, d, miss),
         _ratio_row("Phụ", "Router gọi đúng tool", hit, lambda r: eval_router.tools_ok(r, by[r["id"]]), None, src, d,
                    miss),
-        _ratio_row("AC7", "Câu ngoài phạm vi bị từ chối (phần Router)", out_scope, refused, 1.0, src, d, 0,
+        _ratio_row("AC7", "Câu ngoài phạm vi bị từ chối (phần Router)", out_scope, refused, 1.0, src, d, miss_of(refusal),
                    "ngưỡng đề xuất"),
-        _ratio_row("AC9", "Câu thông báo nhận đúng intent (phần Router)", announce, intent_ok, 1.0, src, d, 0,
+        _ratio_row("AC9", "Câu thông báo nhận đúng intent (phần Router)", announce, intent_ok, 1.0, src, d,
+                   miss_of(("ANNOUNCEMENT_QUERY",)),
                    "link do code ghép, kiểm ở test graph"),
         _ratio_row("Phụ", "Router xử lý đúng lượt chọn (pick_status)", pick_hit,
                    lambda r: by[r["id"]].get("pick_status") == r["expected_pick_status"], None, src, d,
@@ -211,7 +215,8 @@ def _postgres_up() -> bool:
 
 def collect_tests(day: str) -> list[Row]:
     rows = []
-    tool = _pytest_counts(TOOL_TESTS, "db") if _postgres_up() else None
+    # Ghi ro "not llm and not rag": -m thay ca addopts cua du an; che do free khong bao gio goi API (review)
+    tool = _pytest_counts(TOOL_TESTS, "db and not llm and not rag") if _postgres_up() else None
     rows.append(Row("AC1", "Tool trả đúng dữ liệu (test có nhãn T1–T6)", tool[0] if tool else None,
                     tool[1] if tool else None, 1.0, "pytest -m db" if tool else "cần Postgres đang chạy",
                     day if tool else None))

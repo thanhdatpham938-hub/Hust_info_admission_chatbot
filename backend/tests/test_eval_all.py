@@ -147,3 +147,16 @@ def test_entity_ac2_ac8_dung_ham_cham_chung(ctx):
     rows = {r.ac: r for r in collect_entity(ctx, cases, "2026-12-02")}
     assert (rows["AC2"].dat, rows["AC2"].tong, rows["AC2"].nguong) == (1, 1, 0.95)
     assert (rows["AC8"].dat, rows["AC8"].tong) == (0, 1)
+
+
+async def test_router_ac7_ac9_bao_so_ca_chua_co_cache(ctx):
+    """Review 2026-12-02: ca ngoai pham vi / thong bao khong co cache khong duoc lang le bi bo khoi mau so."""
+    from datetime import date
+
+    from eval_all import collect_router
+
+    rows = await collect_router([case("R9", "Điểm chuẩn ĐH Y Hà Nội?", "OTHER_UNIVERSITY"),
+                                 case("R8", "Thông báo mới của Trường CNTT?", "ANNOUNCEMENT_QUERY")], [], ctx, {},
+                                date(2026, 11, 26))
+    by = {r.ac: r for r in rows}
+    assert "1 ca chưa có cache" in by["AC7"].ghi_chu and "1 ca chưa có cache" in by["AC9"].ghi_chu
