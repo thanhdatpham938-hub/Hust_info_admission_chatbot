@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     rate_limit_per_min: int = 20          # plan Tuan 4 Q7: dem trong bo nho theo IP
     turn_timeout_s: float = 60            # PLAN - API Q7: chan ca luot (Router + tool + Synthesizer viet lai)
+    # Log tung luot vao Postgres app.turn_logs (PLAN - Dot 2 buoc E; anh chot bat mac dinh, giu 30 ngay)
+    turn_log_enabled: bool = True
+    turn_log_retention_days: int = 30
 
 
 # Gia USD / 1M token: (vao, vao da cache, ra). Model khong co o day -> chi phi None, van ghi token (PLAN Dot 2 buoc D).

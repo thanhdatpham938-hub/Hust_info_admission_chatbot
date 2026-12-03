@@ -161,7 +161,8 @@ def create_app(runtime_factory: RuntimeFactory, settings: Settings | None = None
         """Kiem Postgres, Qdrant, checkpointer (Runtime.health). KHONG goi OpenAI (Q8): bi goi dinh ky, ton tien va
         cham; thieu key thi luot chat da tu tra LLM_ERROR. Khong tinh vao gioi han tan suat."""
         parts = await request.app.state.runtime.health()
-        ok = all(v == "ok" for k, v in parts.items() if k != "dataset_version")
+        # turn_log chi de bao (PLAN Dot 2 buoc E): log hong khong lam health 503 — frontend se bao mat ket noi sai
+        ok = all(v == "ok" for k, v in parts.items() if k not in ("dataset_version", "turn_log"))
         return JSONResponse({"status": "ok" if ok else "error", **parts}, status_code=200 if ok else 503)
 
     return app

@@ -282,3 +282,11 @@ async def test_ca_hai_endpoint_ghi_log_khi_runtime_co_sink():
         await c.post("/api/chat/stream", json={"thread_id": str(uuid.uuid4()), "message": "Điểm IT1 2025?"})
     await drain()
     assert len(sink.rows) == 2 and all(r["intent"] == "ADMISSION_QUERY" for r in sink.rows)
+
+
+async def test_health_log_hong_khong_lam_server_bao_loi():
+    """PLAN Dot 2 buoc E: turn_log chi de bao — log hong khong duoc lam health 503 (frontend bao mat ket noi)."""
+    rt = FakeRuntime(health={"postgres": "ok", "qdrant": "ok", "checkpointer": "ok", "turn_log": "error"})
+    async with client_for(rt) as c:
+        r = await c.get("/api/health")
+    assert r.status_code == 200 and r.json()["status"] == "ok" and r.json()["turn_log"] == "error"
