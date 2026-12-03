@@ -57,10 +57,26 @@ async def _safe_write(sink: Sink, row: dict) -> None:
         log.warning("Ghi log luot hoi loi (thread %s): %s", row.get("thread_id", "")[:8], e)
 
 
-def _log_in_background(sink: Sink, row: dict) -> None:
-    task = asyncio.create_task(_safe_write(sink, row))
+def _log_in_background(sink: Sink, state: dict, marks: dict, usage: list, thread_id: str,
+                       error_code: str | None = None) -> None:
+    """Tao ban ghi + ghi o nen. MOI loi (ca luc tao ban ghi) chi canh bao: log hong khong duoc lam mat cau tra loi
+    da xong, cung khong duoc thay CancelledError / GeneratorExit dang lan ra (review 2026-12-04)."""
+    try:
+        row = build_log_row(state, marks, usage, thread_id, prompt_version())
+        if error_code and not row.get("error_code"):
+            row = {**row, "error_code": error_code, "cancelled": False}
+        task = asyncio.create_task(_safe_write(sink, row))
+    except Exception as e:                       # noqa: BLE001
+        log.warning("Tao ban ghi log loi (thread %s): %s", thread_id[:8], e)
+        return
     _pending.add(task)
     task.add_done_callback(_pending.discard)
+
+
+async def flush_pending(timeout: float = 5.0) -> None:
+    """Cho cac ban ghi dang ghi o nen xong truoc khi dong sink (Runtime.close) — khong mat luot cuoi khi tat server."""
+    if _pending:
+        await asyncio.wait(set(_pending), timeout=timeout)
 
 
 async def run_turn(graph, thread_id: str, question: str, choice: str | None = None,
@@ -71,7 +87,7 @@ async def run_turn(graph, thread_id: str, question: str, choice: str | None = No
     sink (PLAN - Dot 2 buoc D): moi luot MOT ban ghi (build_log_row: da che, co token / chi phi / moc thoi gian), ghi O
     NEN — loi hay cham khong anh huong cau tra loi. Ban ghi tao TRUOC khi phat `final` (nguoi dung dong trang ngay sau
     van con); luot khong toi `final` (dong trang, loi) ghi o finally, danh dau bi huy (anh chot Q2 2026-12-04)."""
-    state, logged, t0 = None, False, time.perf_counter()
+    state, logged, failed, t0 = None, False, None, time.perf_counter()
     marks: dict[str, float] = {"start": 0.0}
     with usage_scope() as usage:
         try:
@@ -89,11 +105,15 @@ async def run_turn(graph, thread_id: str, question: str, choice: str | None = No
                     state = chunk
             marks["final"] = time.perf_counter() - t0
             if sink is not None:
-                _log_in_background(sink, build_log_row(state or {}, marks, list(usage), thread_id, prompt_version()))
+                _log_in_background(sink, state or {}, marks, list(usage), thread_id)
                 logged = True
             yield {"event": "final", "data": response_of(state)}
+        except Exception:
+            failed = "INTERNAL_ERROR"            # loi trong graph: ghi la LOI, khong phai nguoi dung bo di (review)
+            raise
         finally:
             if sink is not None and not logged:
+                # Khong toi `final`: dong trang / het gio (GeneratorExit tu with_deadline) -> bi huy; loi -> error_code
                 marks.pop("final", None)
                 partial = state or {"turn": {"question": question}}
-                _log_in_background(sink, build_log_row(partial, marks, list(usage), thread_id, prompt_version()))
+                _log_in_background(sink, partial, marks, list(usage), thread_id, failed)

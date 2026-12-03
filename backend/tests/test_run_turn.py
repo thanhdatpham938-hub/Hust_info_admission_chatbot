@@ -184,3 +184,30 @@ async def test_khong_co_sink_khong_ghi():
     g = make_graph({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])])})
     events = await collect(g, "Điểm IT1 2025?")
     assert names(events)[-1] == "final"
+
+
+async def test_tao_ban_ghi_loi_van_co_final(monkeypatch):
+    """Review 2026-12-04: build_log_row ném loi (vd vet thieu truong) khong duoc lam mat cau tra loi da xong."""
+    import app.graph.run as run_mod
+
+    def boom(*a, **kw):
+        raise KeyError("entity_type")
+    monkeypatch.setattr(run_mod, "build_log_row", boom)
+    sink = Sink()
+    g = make_graph({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])])})
+    events = [e async for e in run_turn(g, str(uuid.uuid4()), "Điểm IT1 2025?", None, sink=sink)]
+    assert names(events)[-1] == "final" and sink.rows == []
+
+
+async def test_tao_ban_ghi_loi_khi_dong_trang_khong_nem_them_loi(monkeypatch):
+    import app.graph.run as run_mod
+
+    def boom(*a, **kw):
+        raise KeyError("entity_type")
+    monkeypatch.setattr(run_mod, "build_log_row", boom)
+    g = make_graph(QUY_CHE, synth=StreamingSynth("Nội dung quy chế dài [{id}]."))
+    agen = run_turn(g, str(uuid.uuid4()), "Điều kiện cảnh báo học tập?", None, sink=Sink())
+    async for e in agen:
+        if e["event"] == "token":
+            break
+    await agen.aclose()                                     # khong duoc nem KeyError ra ngoai
