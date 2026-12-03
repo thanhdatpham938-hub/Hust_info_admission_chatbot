@@ -17,6 +17,7 @@ from openai import AsyncOpenAI
 from qdrant_client import AsyncQdrantClient, models
 
 from app.core.config import get_settings
+from app.core.usage import metered
 from app.entity_resolution.normalize import normalize
 from app.rag.phrases import Phrase, extract_phrases
 
@@ -124,7 +125,7 @@ class Retriever:
         url = (qdrant_url or s.qdrant_url).replace("localhost", "127.0.0.1")
         self.client = AsyncQdrantClient(url=url, timeout=20)
         key = api_key or (s.openai_api_key.get_secret_value() if s.openai_api_key else None)
-        self.oa = AsyncOpenAI(api_key=key)
+        self.oa = metered(AsyncOpenAI(api_key=key))       # dem token embedding theo luot (PLAN Dot 2 buoc D)
         self.collection = collection or s.qdrant_collection
         self.model = model or s.embedding_model
 

@@ -54,7 +54,7 @@ def _location(ch: dict, language: str) -> str:
     return ", ".join(parts) or ch.get("heading", "")
 
 
-INTERNAL_GROUP = re.compile(r"\s*-\s*nhóm\s+\d+\s*$", re.I)
+INTERNAL_GROUP = re.compile(r"\s*-\s*nhóm\s+\d+\s*$", re.IGNORECASE)
 
 
 def _name_tuition_rules(data: dict, language: str, names: Mapping[str, tuple[str, str | None]]) -> None:
@@ -303,13 +303,15 @@ async def generate(payload: dict, issues: list[str] | None = None, client: Async
             text = r.choices[0].message.content or ""
         else:
             parts = []
-            async for chunk in await client.chat.completions.create(**kw, stream=True):
+            # include_usage: manh cuoi mang so token (choices rong, bo qua o duoi) — dem chi phi luot that (Dot 2 D)
+            async for chunk in await client.chat.completions.create(**kw, stream=True,
+                                                                     stream_options={"include_usage": True}):
                 piece = chunk.choices[0].delta.content if chunk.choices else None
                 if piece:
                     parts.append(piece)
                     on_token(piece)
             text = "".join(parts)
-    except Exception as e:                                       # noqa: BLE001 — loi mang/timeout, ca khi dang stream
+    except Exception as e:
         raise SynthError(str(e)) from e
     text = text.strip()
     if not text:

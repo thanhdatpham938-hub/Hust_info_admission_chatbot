@@ -36,6 +36,14 @@ class Settings(BaseSettings):
     turn_timeout_s: float = 60            # PLAN - API Q7: chan ca luot (Router + tool + Synthesizer viet lai)
 
 
+# Gia USD / 1M token: (vao, vao da cache, ra). Model khong co o day -> chi phi None, van ghi token (PLAN Dot 2 buoc D).
+# Mot cho sua khi doi model; dot 3 dung de dat tran chi phi.
+PRICES: dict[str, tuple[float, float, float]] = {
+    "gpt-4o-mini": (0.15, 0.075, 0.60),
+    "text-embedding-3-large": (0.13, 0.13, 0.0),
+}
+
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
