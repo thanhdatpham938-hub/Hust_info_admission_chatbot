@@ -17,8 +17,11 @@ def trace_of(turn: dict) -> dict:
     calls, results = turn.get("calls") or [], turn.get("results") or []
     tools, retrieval = [], []
     for c, r in zip(calls, results):
+        # resolved: MA tool da nhan dang (Router hay dien ten) — cham tham so nganh / phuong thuc AC6 (PLAN Dot 2 C1)
         tools.append({"tool": c["tool"], "args": c["args"], "status": r.get("status"),
-                      "missing": r.get("missing") or []})
+                      "missing": r.get("missing") or [],
+                      "resolved": [{"entity_type": x["entity_type"], "codes": x["codes"]}
+                                   for x in r.get("resolved") or []]})
         if c["tool"] == "rag_search":
             retrieval.append(_retrieval(r))
     return {

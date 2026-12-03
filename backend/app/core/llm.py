@@ -9,6 +9,7 @@ from functools import lru_cache
 from openai import AsyncOpenAI
 
 from app.core.config import get_settings
+from app.core.usage import metered
 
 LLM_TIMEOUT_S = 20.0
 
@@ -19,7 +20,8 @@ class LLMNotConfigured(RuntimeError):
 
 @lru_cache
 def get_llm() -> AsyncOpenAI:
+    """Client da boc dem token (core/usage.py): chi ghi khi luot dang chay mo usage_scope (run_turn)."""
     s = get_settings()
     if s.openai_api_key is None:
         raise LLMNotConfigured("Thiếu OPENAI_API_KEY trong .env")
-    return AsyncOpenAI(api_key=s.openai_api_key.get_secret_value(), timeout=LLM_TIMEOUT_S, max_retries=0)
+    return metered(AsyncOpenAI(api_key=s.openai_api_key.get_secret_value(), timeout=LLM_TIMEOUT_S, max_retries=0))

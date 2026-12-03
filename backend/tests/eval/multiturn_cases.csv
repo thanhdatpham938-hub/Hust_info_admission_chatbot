@@ -8,7 +8,7 @@ H03,1,Điểm chuẩn IT1 năm 2025?,admission_scores,programs=IT1;years=2025,"2
 H03,2,Sinh viên bị cảnh báo học tập khi nào?,rag_search,programs=;years=,cảnh báo,IT1,đổi chủ đề không tham chiếu: KHÔNG mang ngành / năm (PRD 14 reset),duyet
 H04,1,Học phí ngành IT1?,tuition_fees,programs=IT1,triệu,,,duyet
 H04,2,Điểm chuẩn ngành Y đa khoa của Đại học Y Hà Nội?,-,,Bách khoa,,trường khác: từ chối,duyet
-H04,3,Thế còn điểm chuẩn ngành đó năm 2025?,admission_scores,programs=IT1;years=2025,"29,19",,từ chối giữ ngữ cảnh (M10),duyet
+H04,3,Thế còn điểm chuẩn IT1 năm 2025?,admission_scores,programs=IT1;years=2025,"29,19",,từ chối giữ ngữ cảnh (M10); sửa 2026-12-04: 'ngành đó' mơ hồ (Y đa khoa vừa nhắc) → nêu rõ IT1,duyet
 H05,1,Điểm chuẩn kỹ thuật ô tô năm 2025?,admission_scores,,TE1;;TE-E2,,mơ hồ: hỏi lại,duyet
 H05,2,TE1,admission_scores,programs=TE1;years=2025,"27,03",,chọn (đường tắt không gọi Router),duyet
 H05,3,Còn năm 2024?,admission_scores,programs=TE1;years=2024,"26,99",,ngành đã chọn thành ngữ cảnh,duyet
@@ -22,4 +22,4 @@ H08,2,Ngành này học những gì?,program_info,programs=IT1;years=,,,khác to
 H09,1,So sánh điểm chuẩn IT1 và IT2 năm 2025,admission_scores,programs=IT1+IT2;years=2025,"29,19;;28,83",,,duyet
 H09,2,Năm 2024 thì sao?,admission_scores,programs=IT1+IT2;years=2024,"28,53;;28,48",,kế thừa cả hai ngành,duyet
 H10,1,Thế còn năm 2025?,-,,,,đầu hội thoại không có ngữ cảnh: hỏi lại; không đoán ngành,duyet
-H10,2,Điểm chuẩn IT2,admission_scores,programs=IT2;years=,,,không tự thêm năm 2025 từ lượt trước,duyet
+H10,2,Điểm chuẩn IT2,admission_scores,programs=IT2,,,người dùng chốt 2026-12-04: mang năm 2025 từ lượt hỏi lại hay không đều được (tùy ý) → không kiểm năm,duyet

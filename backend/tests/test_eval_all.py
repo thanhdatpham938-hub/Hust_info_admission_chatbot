@@ -160,3 +160,37 @@ async def test_router_ac7_ac9_bao_so_ca_chua_co_cache(ctx):
                                 date(2026, 11, 26))
     by = {r.ac: r for r in rows}
     assert "1 ca chưa có cache" in by["AC7"].ghi_chu and "1 ca chưa có cache" in by["AC9"].ghi_chu
+
+
+# ================================================================ C4: bo giu rieng + --full (PLAN Dot 2 buoc C)
+def test_bao_cao_giu_rieng_chi_co_so_tong_khong_lo_cau_hoi():
+    """Q1 (nguoi dung chot 2026-12-02): bao cao bo giu rieng chi so tong theo nhom, khong in tung cau."""
+    from eval_all import holdout_rows
+    cases = [{"id": "G01", "group": "so_lieu", "source": "giu_rieng_tro_ly", "question": "Câu bí mật số một?"},
+             {"id": "G02", "group": "so_lieu", "source": "giu_rieng_tro_ly", "question": "Câu bí mật số hai?"},
+             {"id": "U01", "group": "van_ban", "source": "giu_rieng_nguoi_dung", "question": "Câu bí mật ba?"}]
+    rows = holdout_rows([(cases[0], {"dat": True}), (cases[1], {"dat": False}), (cases[2], {"dat": True})], "d")
+    text = build_report(rows, mode="full", today="d")
+    assert "Câu bí mật" not in text and "G01" not in text
+    tong = next(r for r in rows if r.chi_so == "Bộ giữ riêng — tổng")
+    assert (tong.dat, tong.tong) == (2, 3)
+    assert any(r.chi_so == "Bộ giữ riêng — số liệu" and (r.dat, r.tong) == (1, 2) for r in rows)
+
+
+async def test_full_khong_xac_nhan_thi_khong_goi_api(monkeypatch):
+    """Cong chi phi: tra loi 'n' (hoac khong co --yes) -> dung truoc khi tao client OpenAI."""
+    import eval_all
+
+    def boom():
+        raise AssertionError("khong duoc goi OpenAI khi chua xac nhan")
+    monkeypatch.setattr("app.core.llm.get_llm", boom)
+    assert await eval_all.run_full(router_day="2026-11-26", with_latency=False, confirm=lambda text: False) is None
+
+
+def test_do_tre_khong_do_duoc_thi_khong_bao_dat():
+    """Review 2026-12-04: moi cau do tre deu loi -> khong duoc hien 0,00 s 'dat'."""
+    from eval_all import latency_row
+    row = latency_row([], "d")
+    assert row.ok is None and "không đo được" in row.text
+    assert "✅" not in build_report([row], mode="full", today="d")
+

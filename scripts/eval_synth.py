@@ -34,6 +34,7 @@ from app.graph.trace import trace_of  # noqa: E402
 from app.tools.context import ToolContext  # noqa: E402
 
 CASES = ROOT / "backend" / "tests" / "eval" / "synth_cases.csv"
+HOLDOUT = ROOT / "backend" / "tests" / "eval" / "holdout_cases.csv"
 OUT = ROOT / "docs" / "ghi_chu" / f"{date.today()} - Do Synthesizer.md"
 TRACES = ROOT / "data" / "cache" / "traces"
 CONCURRENCY = 4
@@ -70,26 +71,31 @@ def cost(log) -> float:
     return (PRICE_IN * (tin - cached) + PRICE_CACHED * cached + PRICE_OUT * sum(x["out"] for x in log)) / 1e6
 
 
-async def run(limit: int | None):
+def build_eval_graph(client, ctx: ToolContext):
+    """Graph that cho script do (dung chung voi eval_multiturn.py): Router + 7 tool + Synthesizer that, checkpointer
+    trong bo nho. Synthesizer khong stream: Usage can r.usage de dem token."""
+    async def router(q, c, history, today, **kw):          # kw: tctx (bo quet + kiem sau Router, buoc 3)
+        return await route(q, c, history, today, client=client, **kw)
+
+    async def synth(payload, issues, on_token=None):
+        return await generate(payload, issues, client=client)
+
+    async def tool_ctx():
+        return ctx
+
+    return build_graph(GraphDeps(route=router, tool_ctx=tool_ctx, program_group=ctx.program_group,
+                                 program_names=ctx.program_names, synthesize=synth))
+
+
+async def run(limit: int | None, cases_path: Path = CASES):
     await open_pool()
     try:
         ctx = await ToolContext.load()
         version = (await fetch_one("SELECT dataset_version FROM build_info LIMIT 1") or {}).get("dataset_version")
         model = get_settings().chat_model
         client = Usage(get_llm())
-
-        async def router(q, c, history, today, **kw):          # kw: tctx (bo quet + kiem sau Router, buoc 3)
-            return await route(q, c, history, today, client=client, **kw)
-
-        async def synth(payload, issues, on_token=None):         # do chat luong: khong stream (Usage can r.usage)
-            return await generate(payload, issues, client=client)
-
-        async def tool_ctx():
-            return ctx
-
-        graph = build_graph(GraphDeps(route=router, tool_ctx=tool_ctx, program_group=ctx.program_group,
-                                      program_names=ctx.program_names, synthesize=synth))
-        cases = list(csv.DictReader(CASES.open(encoding="utf-8-sig")))[:limit]
+        graph = build_eval_graph(client, ctx)
+        cases = list(csv.DictReader(cases_path.open(encoding="utf-8-sig")))[:limit]
         sem = asyncio.Semaphore(CONCURRENCY)
 
         async def one(case):
@@ -186,13 +192,18 @@ def report(res, log, wall) -> str:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=None)
+    # holdout: bo giu rieng (PLAN Dot 2 buoc C, C4). Q1: KHONG ghi bao cao tung cau — chi vet; so tong qua eval_all
+    ap.add_argument("--cases", choices=("synth", "holdout"), default="synth")
     args = ap.parse_args()
-    runner = asyncio.run(run(args.limit), loop_factory=asyncio.SelectorEventLoop) if sys.platform == "win32" \
-        else asyncio.run(run(args.limit))
+    path = HOLDOUT if args.cases == "holdout" else CASES
+    runner = asyncio.run(run(args.limit, path), loop_factory=asyncio.SelectorEventLoop) if sys.platform == "win32" \
+        else asyncio.run(run(args.limit, path))
     res, log, wall = runner
-    OUT.write_text(report(res, log, wall), encoding="utf-8")
+    if args.cases == "synth":
+        OUT.write_text(report(res, log, wall), encoding="utf-8")
     TRACES.mkdir(parents=True, exist_ok=True)
-    traces = TRACES / f"{datetime.now().astimezone():%Y-%m-%d_%H%M}.jsonl"
+    suffix = "_holdout" if args.cases == "holdout" else ""
+    traces = TRACES / f"{datetime.now().astimezone():%Y-%m-%d_%H%M}{suffix}.jsonl"
     # default=str: mot gia tri la (date, Decimal) khong duoc lam mat vet cua ca dot do da ton tien (code-review)
     traces.write_text("".join(json.dumps(r["trace"], ensure_ascii=False, default=str) + "\n" for r in res),
                       encoding="utf-8")

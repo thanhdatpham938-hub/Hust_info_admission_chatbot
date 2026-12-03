@@ -1,0 +1,102 @@
+"""Sink log Postgres (PLAN - Dot 2 buoc E luu log Postgres (v1)). Can Postgres dang chay (marker db), khong OpenAI."""
+
+import uuid
+
+import pytest
+from app.observability.pg_sink import open_log_sink
+
+pytestmark = pytest.mark.db
+
+
+def row(tid, question="Điểm IT1 [SĐT]?"):
+    return {"thread_id": tid, "question": question, "answer": "29,19", "intent": "ADMISSION_QUERY",
+            "fallback_reason": None, "error_code": None, "language": "vi", "used_template": False, "rewrites": 1,
+            "cancelled": False, "ttft_ms": 3400, "total_ms": 5200, "stage_ms": {"routing": 2400},
+            "tokens_in": 11800, "tokens_cached": 9300, "tokens_out": 400, "cost_usd": 0.0012,
+            "prompt_version": "abc123", "trace": {"tools": [{"tool": "admission_scores"}]}}
+
+
+async def fetch(sink, tid):
+    async with sink.pool.connection() as con:
+        cur = await con.execute("SELECT * FROM app.turn_logs WHERE thread_id = %s", (tid,))
+        return await cur.fetchall()
+
+
+async def cleanup(sink, tid):
+    async with sink.pool.connection() as con:
+        await con.execute("DELETE FROM app.turn_logs WHERE thread_id = %s", (tid,))
+
+
+async def test_mo_hai_lan_khong_loi_ghi_roi_doc_lai_du_cot():
+    tid = f"test-{uuid.uuid4()}"
+    await (await open_log_sink(dataset_version="2026.1")).close()      # lan 1: tao bang
+    sink = await open_log_sink(dataset_version="2026.1")                # lan 2: bang da co
+    try:
+        await sink.write(row(tid))
+        got = await fetch(sink, tid)
+        assert len(got) == 1
+        r = got[0]
+        assert (r["question"], r["rewrites"], r["dataset_version"], r["cancelled"]) == ("Điểm IT1 [SĐT]?", 1,
+                                                                                       "2026.1", False)
+        assert r["stage_ms"] == {"routing": 2400} and r["trace"]["tools"][0]["tool"] == "admission_scores"
+        assert float(r["cost_usd"]) == pytest.approx(0.0012) and r["created_at"] is not None
+    finally:
+        await cleanup(sink, tid)
+        await sink.close()
+
+
+async def test_don_ban_ghi_qua_han_giu_ban_moi():
+    old, new = f"test-{uuid.uuid4()}", f"test-{uuid.uuid4()}"
+    sink = await open_log_sink()
+    try:
+        await sink.write(row(old))
+        await sink.write(row(new))
+        async with sink.pool.connection() as con:
+            await con.execute("UPDATE app.turn_logs SET created_at = now() - interval '40 days' WHERE thread_id = %s",
+                              (old,))
+        await sink.purge(30)
+        assert await fetch(sink, old) == [] and len(await fetch(sink, new)) == 1
+    finally:
+        await cleanup(sink, new)
+        await sink.close()
+
+
+# ---------------------------------------------------------------- mo sink an toan (khong can DB cho 2 ca dau)
+@pytest.mark.parametrize("enabled,url,want", [
+    (False, None, "off"),
+    (True, "postgresql://khong:co@127.0.0.1:1/khong", "error"),      # khong mo duoc -> server van chay, khong ghi
+])
+async def test_mo_sink_loi_hoac_tat_thi_none(enabled, url, want):
+    from app.observability.pg_sink import open_sink_or_none
+    sink, state = await open_sink_or_none(enabled, url=url, timeout=1)
+    assert sink is None and state == want
+
+
+async def test_mo_sink_duoc_thi_ok():
+    from app.observability.pg_sink import open_sink_or_none
+    sink, state = await open_sink_or_none(True)
+    try:
+        assert state == "ok" and sink is not None
+    finally:
+        if sink is not None:                                 # review: khong de AttributeError che loi that
+            await sink.close()
+
+
+async def test_dau_cuoi_run_turn_ghi_mot_dong_da_che():
+    from app.graph.run import run_turn
+    from test_graph_flow import T1, ro
+    from test_run_turn import drain, make_graph
+    tid = f"test-{uuid.uuid4()}"
+    q = "Điểm IT1 2025? sđt em 0912345678"
+    sink = await open_log_sink()
+    try:
+        g = make_graph({q: ro(calls=[T1(["IT1"], [2025])])})
+        events = [e async for e in run_turn(g, tid, q, None, sink=sink)]
+        await drain()
+        got = await fetch(sink, tid)
+        assert events[-1]["event"] == "final" and len(got) == 1
+        assert "0912345678" not in got[0]["question"] and "[SĐT]" in got[0]["question"]
+        assert got[0]["intent"] == "ADMISSION_QUERY" and got[0]["trace"]["tools"][0]["tool"] == "admission_scores"
+    finally:
+        await cleanup(sink, tid)
+        await sink.close()
