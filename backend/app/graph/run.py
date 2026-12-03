@@ -11,7 +11,16 @@ Su kien: {"event": ten, "data": dict}
                                  khoi Nguon, da xoa [n] sai) -> frontend thay phan da stream bang final.answer
 """
 
+import asyncio
+import logging
+import time
 from collections.abc import AsyncIterator
+from typing import Protocol
+
+from app.core.usage import usage_scope
+from app.observability.turn_log import build_log_row, prompt_version
+
+log = logging.getLogger(__name__)
 
 
 def response_of(state: dict) -> dict:
@@ -29,15 +38,62 @@ def config_of(thread_id: str) -> dict:
     return {"configurable": {"thread_id": thread_id}}
 
 
-async def run_turn(graph, thread_id: str, question: str, choice: str | None = None) -> AsyncIterator[dict]:
+class Sink(Protocol):
+    async def write(self, row: dict) -> None: ...
+
+
+_pending: set[asyncio.Task] = set()
+
+
+def pending_writes() -> int:
+    """So ban ghi log dang ghi o nen (test cho xong; server khong can)."""
+    return len(_pending)
+
+
+async def _safe_write(sink: Sink, row: dict) -> None:
+    try:
+        await sink.write(row)
+    except Exception as e:                       # noqa: BLE001 — ghi log hong khong duoc lam hong cau tra loi
+        log.warning("Ghi log luot hoi loi (thread %s): %s", row.get("thread_id", "")[:8], e)
+
+
+def _log_in_background(sink: Sink, row: dict) -> None:
+    task = asyncio.create_task(_safe_write(sink, row))
+    _pending.add(task)
+    task.add_done_callback(_pending.discard)
+
+
+async def run_turn(graph, thread_id: str, question: str, choice: str | None = None,
+                   sink: Sink | None = None) -> AsyncIterator[dict]:
     """durability="exit": chi ghi checkpoint khi graph ket thuc (mac dinh ghi sau MOI buoc, ~9 lan/luot o A8). Luot bi
-    huy (het gio, dong trang) khong ghi gi. Luot LOI van ghi state luc loi: cau hoi treo do start_turn bo o luot sau."""
-    state = None
-    async for mode, chunk in graph.astream({"turn": {"question": question, "choice": choice}},
-                                           config=config_of(thread_id), stream_mode=["custom", "values"],
-                                           durability="exit"):
-        if mode == "custom":
-            yield chunk
-        else:
-            state = chunk
-    yield {"event": "final", "data": response_of(state)}
+    huy (het gio, dong trang) khong ghi gi. Luot LOI van ghi state luc loi: cau hoi treo do start_turn bo o luot sau.
+
+    sink (PLAN - Dot 2 buoc D): moi luot MOT ban ghi (build_log_row: da che, co token / chi phi / moc thoi gian), ghi O
+    NEN — loi hay cham khong anh huong cau tra loi. Ban ghi tao TRUOC khi phat `final` (nguoi dung dong trang ngay sau
+    van con); luot khong toi `final` (dong trang, loi) ghi o finally, danh dau bi huy (anh chot Q2 2026-12-04)."""
+    state, logged, t0 = None, False, time.perf_counter()
+    marks: dict[str, float] = {"start": 0.0}
+    with usage_scope() as usage:
+        try:
+            async for mode, chunk in graph.astream({"turn": {"question": question, "choice": choice}},
+                                                   config=config_of(thread_id), stream_mode=["custom", "values"],
+                                                   durability="exit"):
+                if mode == "custom":
+                    now = time.perf_counter() - t0
+                    if chunk["event"] == "status":
+                        marks.setdefault(chunk["data"]["step"], now)
+                    elif chunk["event"] == "token":
+                        marks.setdefault("first_token", now)
+                    yield chunk
+                else:
+                    state = chunk
+            marks["final"] = time.perf_counter() - t0
+            if sink is not None:
+                _log_in_background(sink, build_log_row(state or {}, marks, list(usage), thread_id, prompt_version()))
+                logged = True
+            yield {"event": "final", "data": response_of(state)}
+        finally:
+            if sink is not None and not logged:
+                marks.pop("final", None)
+                partial = state or {"turn": {"question": question}}
+                _log_in_background(sink, build_log_row(partial, marks, list(usage), thread_id, prompt_version()))

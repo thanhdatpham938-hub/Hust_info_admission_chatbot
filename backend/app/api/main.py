@@ -107,7 +107,9 @@ def create_app(runtime_factory: RuntimeFactory, settings: Settings | None = None
 
     def events(request: Request, tid: str, req: ChatRequest) -> AsyncIterator[dict]:
         """run_turn() co gioi han ca luot (Q7: 60 s). Loi/qua gio -> nem ra de route doi thanh 500 / su kien error."""
-        return with_deadline(run_turn(request.app.state.runtime.graph, tid, req.message, req.choice),
+        rt = request.app.state.runtime
+        # sink (PLAN Dot 2 buoc D): Runtime that gan o buoc E (Postgres); Runtime gia / chua bat -> None, khong ghi
+        return with_deadline(run_turn(rt.graph, tid, req.message, req.choice, sink=getattr(rt, "sink", None)),
                              s.turn_timeout_s)
 
     @app.post("/api/chat", response_model=ChatResponse)

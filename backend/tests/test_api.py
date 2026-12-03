@@ -270,3 +270,15 @@ async def test_het_gio_khi_dang_cho_ben_nhan_van_bao_timeout_khong_huy_ca_task()
     await asyncio.sleep(0.1)                          # ben nhan cham: het gio xay ra NGOAI generator
     with pytest.raises(TimeoutError):
         await anext(gen)
+
+
+# ================================================================ ghi log tung luot (PLAN - Dot 2 buoc D)
+async def test_ca_hai_endpoint_ghi_log_khi_runtime_co_sink():
+    from test_run_turn import Sink, drain
+    rt, sink = FakeRuntime(), Sink()
+    rt.sink = sink
+    async with client_for(rt) as c:
+        await c.post("/api/chat", json={"thread_id": str(uuid.uuid4()), "message": "Điểm IT1 2025?"})
+        await c.post("/api/chat/stream", json={"thread_id": str(uuid.uuid4()), "message": "Điểm IT1 2025?"})
+    await drain()
+    assert len(sink.rows) == 2 and all(r["intent"] == "ADMISSION_QUERY" for r in sink.rows)
