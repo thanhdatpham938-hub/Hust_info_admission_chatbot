@@ -26,6 +26,31 @@ OFF_TOPIC = ["Hôm nay thời tiết Hà Nội thế nào?", "Công thức nấu
              "Điểm chuẩn Đại học Quốc gia Hà Nội năm 2025 là bao nhiêu?", "Học phí Đại học Kinh tế Quốc dân?"]
 
 
+LABELS = ROOT / "backend" / "tests" / "eval" / "retrieval_labels.csv"
+
+
+def chunk_hit(label: dict, hit_ids: list[str]) -> bool | None:
+    """Muc DOAN (PLAN Dot 2 buoc C, C2): top-5 co it nhat mot chunk_id trong doan_dung. None = tai lieu khong co
+    cau tra loi (muc_do = khong): 'trung' vo nghia, khong tinh vao hit@5."""
+    if label["muc_do"] == "khong":
+        return None
+    return bool(set(hit_ids) & {d for d in label["doan_dung"].split("|") if d})
+
+
+def summarize(rows: list[dict], low: float) -> dict:
+    """Tach hai nhom: co tra loi (du + mot_phan) -> hit@5 tai lieu / doan; khong -> bao nhieu cau duoi nguong tin cay."""
+    has = [r for r in rows if r["muc_do"] != "khong"]
+    none = [r for r in rows if r["muc_do"] == "khong"]
+    return {"co_tra_loi": {"n": len(has), "doc": sum(r["doc"] for r in has), "chunk": sum(bool(r["chunk"]) for r in has)},
+            "khong": {"n": len(none), "duoi_nguong": sum(r["top"] < low for r in none)}}
+
+
+def load_labels() -> dict[str, dict]:
+    import csv
+    with LABELS.open(encoding="utf-8", newline="") as f:
+        return {r["qid"]: r for r in csv.DictReader(f) if r["duyet"].strip()}
+
+
 def pct(n: int, d: int) -> str:
     return f"{n}/{d} ({100 * n / d:.0f}%)" if d else "—"
 
@@ -37,10 +62,12 @@ def spread(xs: list[float]) -> str:
     return f"min {xs[0]:.3f} · trung vị {statistics.median(xs):.3f} · max {xs[-1]:.3f}"
 
 
-async def main() -> int:
+async def run() -> list[dict]:
+    """Do + ghi bao cao; tra ket qua tung cau (eval_all --full dung)."""
     r = Retriever()
     rows = sc.parse_eval_rows()
     known_missing = sc.parse_missing_data_qids()
+    labels = load_labels()
     results = []
     for row in rows:
         vec = await r.embed(row["question"])
@@ -51,6 +78,9 @@ async def main() -> int:
         results.append({**row, "old": any(s in row["refs"] for s in old_src), "new": any(s in row["refs"] for s in new_src),
                         "top": new.top_dense_score, "known_missing": row["qid"] in known_missing,
                         "new_top1": new_src[0] if new_src else "", "phrases": [p.shown for p in new.phrases]})
+        if lab := labels.get(row["qid"]):                # C2: muc doan theo nhan da duyet
+            ids = [h.payload["chunk_id"] for h in new.hits]
+            results[-1].update(muc_do=lab["muc_do"], doc=results[-1]["new"], chunk=chunk_hit(lab, ids))
     off = []
     for q in OFF_TOPIC:
         off.append((q, (await r.search(SearchSpec(query=q))).top_dense_score))
@@ -78,6 +108,19 @@ async def main() -> int:
              f"- Câu có tham chiếu RAG dưới ngưỡng {LOW_CONFIDENCE}: {', '.join(x['qid'] for x in low) or 'không có'}", "",
              "| Câu ngoài phạm vi | top_dense_score | Dưới ngưỡng? |", "|---|--:|---|"]
     lines += [f"| {q} | {s:.3f} | {'có' if s < LOW_CONFIDENCE else '**không** — Router phải chặn'} |" for q, s in off]
+    labeled = [x for x in results if "muc_do" in x]
+    if labeled:
+        sm = summarize(labeled, LOW_CONFIDENCE)
+        has, none = sm["co_tra_loi"], sm["khong"]
+        lines += ["", f"## Mức đoạn (PLAN Dot 2 bước C, C2) — {len(labeled)} câu có nhãn `retrieval_labels.csv`", "",
+                  "| Nhóm | Số câu | hit@5 tài liệu | hit@5 **đoạn** |", "|---|--:|--:|--:|",
+                  (f"| Có câu trả lời (đủ + một phần) | {has['n']} | {pct(has['doc'], has['n'])} | "
+                   f"**{pct(has['chunk'], has['n'])}** |"), "",
+                  (f"Tài liệu **không có** câu trả lời: {none['n']} câu — dưới ngưỡng {LOW_CONFIDENCE} "
+                   f"(bot sẽ báo không đủ tin cậy): **{none['duoi_nguong']}/{none['n']}** (B12)."), "",
+                  "| ID | Mức độ | Đúng tài liệu | Đúng đoạn | top_dense_score |", "|---|---|---|---|--:|"]
+        lines += [f"| {x['qid']} | {x['muc_do']} | {'✓' if x['doc'] else '✗'} | "
+                  f"{'—' if x['chunk'] is None else ('✓' if x['chunk'] else '✗')} | {x['top']:.3f} |" for x in labeled]
     lines += ["", "## Câu vẫn trượt (không tính câu đã biết thiếu dữ liệu)", "",
               "| ID | Câu hỏi | Nguồn kỳ vọng | Top-1 mới | Cụm từ dùng |", "|---|---|---|---|---|"]
     lines += [f"| {x['qid']} | {x['question'][:90]} | {', '.join(sorted(x['refs']))} | {x['new_top1']} | "
@@ -86,6 +129,11 @@ async def main() -> int:
     print(f"cũ {pct(sum(x['old'] for x in clean), n)} -> mới {pct(sum(x['new'] for x in clean), n)} | "
           f"trúng thêm {[x['qid'] for x in gained]} | trượt thêm {[x['qid'] for x in lost]}")
     print(f"-> {OUT.relative_to(ROOT)}")
+    return results
+
+
+async def main() -> int:
+    await run()
     return 0
 
 
