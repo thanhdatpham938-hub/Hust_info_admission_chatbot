@@ -442,7 +442,9 @@ async def _route_once(client, model, messages, question, ctx, scan, tctx) -> Rou
                 fixes += reconcile(out.calls, question, scan, tctx.aliases)
             if tctx is not None and not (ctx.get("pending") and out.pick_status == "picked"):
                 # AC6 (H01-3, H08-2): "nganh nay" -> Router doi ma ngu canh thanh ten mo ho; ngu canh go mo ho
-                fixes += prefer_context_programs(out.calls, question, ctx.get("programs") or [], tctx.resolve)
+                has_program = bool(scan and any(m.entity_types & {"program", "program_group"} for m in scan.mentions))
+                fixes += prefer_context_programs(out.calls, question, ctx.get("programs") or [], tctx.resolve,
+                                                 question_has_program=has_program)
             if fixes:
                 out.fixes = fixes
             return out

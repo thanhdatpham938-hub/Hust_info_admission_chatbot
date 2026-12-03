@@ -482,8 +482,20 @@ async def test_ngu_canh_go_mo_ho_khi_router_tu_doi_ma_thanh_ten(ctx):
     ("Học phí ngành này bao nhiêu?", []),                       # khong co ngu canh: giu, de tool hoi lai
     ("Học phí ngành này bao nhiêu?", ["IT2"]),                  # nganh ngu canh khong phai ung vien: giu
     ("Học phí ngành Khoa học Máy tính bao nhiêu?", ["IT1"]),    # chinh nguoi dung go ten mo ho: phai hoi lai
+    ("hoc phi KHMT ban Troy?", ["IT1"]),                        # review 2026-12-04: nguoi dung nhac nganh khac
+    ("học phí khoa hoc may tin", ["IT1"]),                      # review: go sai ten — khong co tu chi tro
 ])
 async def test_ngu_canh_khong_go_mo_ho_khi_khong_chac(ctx, question, programs):
     client, _ = fake_client(llm(topic="hoc_phi", calls=[TUITION_KHMT], refers_to_context=True))
     r = await route(question, {**empty_context(), "programs": programs}, client=client, model="x", tctx=ctx)
-    assert r.calls[0].args.programs == ["Khoa học Máy tính"]
+    # Tinh chat can giu: KHONG lang le doi thanh nganh ngu canh (cau "Troy": reconcile thay bang cum "Troy" — dung)
+    assert "IT1" not in r.calls[0].args.programs and not any("theo ngữ cảnh" in f for f in r.fixes)
+
+
+async def test_ngu_canh_khong_de_lai_ma_trung(ctx):
+    """Review 2026-12-04: Router dien ca ma ngu canh lan ten mo ho -> khong de lai ['IT1', 'IT1']."""
+    t4 = {"tool": "tuition_fees", "args": {"programs": ["IT1", "Khoa học Máy tính"]}}
+    client, _ = fake_client(llm(topic="hoc_phi", calls=[t4], refers_to_context=True))
+    r = await route("Học phí ngành này bao nhiêu?", {**empty_context(), "programs": ["IT1"]},
+                    client=client, model="x", tctx=ctx)
+    assert r.calls[0].args.programs == ["IT1"]

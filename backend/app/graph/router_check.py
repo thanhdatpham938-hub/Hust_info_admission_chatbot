@@ -274,15 +274,24 @@ def fix_academic_years(calls: list, question: str) -> list[str]:
     return out
 
 
-def prefer_context_programs(calls: list, question: str, programs: list[str], resolve) -> list[str]:
+# Cau CO tu chi tro ve nganh dang noi ("nganh nay", "chuong trinh do", "no", "this major"...), tren chu da normalize
+REFERS_BACK = re.compile(r"\b(?:nganh|chuong trinh|he|ma nganh)\s+(?:nay|do|ay|kia|vua roi|tren)\b|\bno\b"
+                         r"|\b(?:this|that)\s+(?:major|program|one)\b|\bit\b")
+
+
+def prefer_context_programs(calls: list, question: str, programs: list[str], resolve,
+                            question_has_program: bool = False) -> list[str]:
     """AC6 (chan doan 2026-12-04, H01-3 / H08-2): "Hoc phi nganh nay?" khi dang noi IT1 -> Router doi ma ngu canh
     thanh TEN lay tu lich su ("Khoa hoc May tinh"), ten nay mo ho IT1 / TROY-IT -> bot hoi lai vo ly.
 
-    Chi doi khi CHAC: gia tri KHONG co trong cau (Router tu dien) + resolver bao mo ho + DUNG MOT ung vien la nganh
-    ngu canh da xac nhan. Nguoi dung tu go ten mo ho thi van hoi lai. `resolve(value, "program") -> Resolution`."""
-    if not programs:
+    Chi doi khi CHAC (review 2026-12-04): cau CO tu chi tro (REFERS_BACK) + bo quet KHONG thay nganh nao trong cau
+    (`question_has_program`) + gia tri khong co trong cau + resolver bao mo ho + DUNG MOT ung vien la nganh ngu canh.
+    Nguoi dung tu go ten (ke ca viet tat, go sai: "KHMT ban Troy", "khoa hoc may tin") thi van hoi lai.
+    `resolve(value, "program") -> Resolution`."""
+    qn = f" {normalize(question)} "
+    if not programs or question_has_program or not REFERS_BACK.search(qn):
         return []
-    qn, fixes = f" {normalize(question)} ", []
+    fixes = []
     for call in calls:
         values = getattr(call.args, "programs", None)
         if not values:
@@ -294,8 +303,8 @@ def prefer_context_programs(calls: list, question: str, programs: list[str], res
             hit = [c for c in (r.codes if r and r.status == "clarify" else []) if c in programs]
             if len(hit) == 1:
                 fixes.append(f'{call.tool}.programs: "{v}" (Router tự điền, mơ hồ) → {hit[0]} theo ngữ cảnh')
-                new.append(hit[0])
-            else:
+                v = hit[0]
+            if v not in new:                     # review: Router dien ca "IT1" lan ten -> khong de ['IT1', 'IT1']
                 new.append(v)
         call.args.programs = new
     return fixes
