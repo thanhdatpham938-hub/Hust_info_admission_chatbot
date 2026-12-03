@@ -9,11 +9,17 @@ Khong viet lai script cu: goi ham cua tung script, gom so, ghi docs/ghi_chu/<nga
       AC1, 4, 5   cham lai file vet moi nhat cua eval_synth.py (data/cache/traces/*.jsonl)
       AC1 tool    test tool marker `db` (can Postgres; khong co -> "chua do")
       phu         red-team, cau chao
-  AC6, retrieval muc doan, TTFT, bo giu rieng: "chua do" (can che do full, buoc C/F cua plan).
+  AC6, retrieval muc doan, TTFT, bo giu rieng: "chua do" (can che do full).
+
+  --full  TON TIEN (~0,18-0,35 USD): in uoc tinh, HOI y/N truoc khi tao client OpenAI (--yes de bo hoi khi anh da
+      cho phep). Chay that: Router (chi cau truot cache), Synthesizer (synth_cases), bo giu rieng (chi so tong — Q1),
+      nhieu luot (AC6), retrieval muc doan; --with-latency them do tre qua API (can server). Cuoi bang ghi so loi LLM
+      tung phan: kiem truoc khi tin so (PLAN - Dot 2 buoc C do dau cuoi (v1), C4).
 
 Moi dong ghi NGUON va NGAY DO: che do free dung lai ket qua cu, khong ghi ngay thi de tuong la so moi.
 
 Dung: python scripts/eval_all.py [--free] [--router-day YYYY-MM-DD] [--traces FILE]
+      python scripts/eval_all.py --full [--with-latency] [--yes]
 """
 
 import csv
@@ -32,6 +38,7 @@ from eval_entity_cases import score_cases
 from eval_score import score_case
 
 TRACES = ROOT / "data" / "cache" / "traces"
+SYNTH_TRACE = "????-??-??_????.jsonl"      # vet bo synth; khong lay *_multiturn / *_holdout
 CITE = re.compile(r"\[(\d+)\]")
 
 
@@ -48,6 +55,9 @@ class Row:
     ngay: str | None
     ghi_chu: str = ""
     dem_loi: bool = False
+    text: str = ""                 # gia tri dang chu (vd TTFT "1,8 s / 3,2 s"); dung cung need_text, ok
+    need_text: str = ""
+    ok: bool | None = None
 
 
 def _pct(x: float) -> str:
@@ -56,6 +66,8 @@ def _pct(x: float) -> str:
 
 def _cells(r: Row) -> tuple[str, str, str]:
     """(ket qua, nguong, trang thai)."""
+    if r.text:
+        return r.text, r.need_text, {True: "✅ đạt", False: "❌ chưa đạt", None: ""}[r.ok]
     if r.dem_loi:
         value = "—" if r.dat is None else str(r.dat)
         need = "" if r.nguong is None else f"= {r.nguong:g}"
@@ -144,8 +156,10 @@ def _ratio_row(ac, name, items, ok, nguong, src, day, miss, note=""):
     return Row(ac, name, sum(map(ok, items)) if items else None, len(items), nguong, src, day, notes)
 
 
-async def collect_router(cases: list[dict], picks: list[dict], ctx, cache: dict, day) -> list[Row]:
-    client = eval_router.UsageClient(_NoApi(), cache)
+async def collect_router(cases: list[dict], picks: list[dict], ctx, cache: dict, day, inner=None) -> list[Row]:
+    """inner = None: che do free (client nem loi khi truot cache). inner = client OpenAI: che do full (truot cache
+    thi goi that, ghi them vao cache)."""
+    client = eval_router.UsageClient(inner or _NoApi(), cache)
     res = await eval_router.run_once(cases, picks, ctx, set(), client, day)
     by = {x["id"]: x for x in res}
     hit = [r for r in cases if "error" not in by[r["id"]]]
@@ -294,23 +308,140 @@ async def run_free(router_day: str, traces: Path | None) -> list[Row]:
     return sorted(rows, key=lambda r: order.index(r.ac))
 
 
+# ---------------------------------------------------------------- che do full (PLAN Dot 2 buoc C, C4) — TON TIEN
+GROUP_NAME = {"so_lieu": "số liệu", "van_ban": "văn bản", "hoi_lai": "hỏi lại", "ngoai_pham_vi": "ngoài phạm vi"}
+SOURCE_NAME = {"giu_rieng_tro_ly": "trợ lý soạn", "giu_rieng_nguoi_dung": "anh viết"}
+ESTIMATE = ("Ước tính chi phí lần chạy đầy đủ (gpt-4o-mini, mỗi phần 1 lần):\n"
+            "  - Router: chỉ câu trượt cache gọi thật (~0,0008 USD/câu; tối đa ~0,17 nếu trượt hết)\n"
+            "  - Synthesizer 52 câu ~0,07 · bộ giữ riêng 30 câu ~0,04 · nhiều lượt 24 lượt ~0,03\n"
+            "  - Retrieval (nhúng 82 câu) ~0,001")
+LATENCY_ESTIMATE = "  - Độ trễ qua API ~20 câu ~0,03 (cần server đang chạy)"
+
+
+def holdout_rows(scored: list[tuple[dict, dict]], day: str) -> list[Row]:
+    """Q1 (nguoi dung chot 2026-12-02): CHI so tong theo nhom va theo nguoi soan — khong in tung cau."""
+    src = "`holdout_cases.csv`"
+    rows = [Row("Phụ", "Bộ giữ riêng — tổng", sum(s["dat"] for _, s in scored), len(scored), None, src, day)]
+    for key, name in [*GROUP_NAME.items(), *SOURCE_NAME.items()]:
+        part = [s for c, s in scored if key in (c.get("group"), c.get("source"))]
+        if part:
+            rows.append(Row("Phụ", f"Bộ giữ riêng — {name}", sum(s["dat"] for s in part), len(part), None, src, day))
+    return rows
+
+
+def _write_traces(res: list[dict], suffix: str) -> Path:
+    TRACES.mkdir(parents=True, exist_ok=True)
+    path = TRACES / f"{datetime.now().astimezone():%Y-%m-%d_%H%M}{suffix}.jsonl"
+    path.write_text("".join(json.dumps(r["trace"], ensure_ascii=False, default=str) + "\n" for r in res),
+                    encoding="utf-8")
+    return path
+
+
+def _llm_errors(res: list[dict]) -> int:
+    return sum(1 for r in res if "error" in r or (r.get("meta") or {}).get("error_code") == "LLM_ERROR")
+
+
+async def run_full(router_day: str, with_latency: bool, confirm, url: str = "http://127.0.0.1:8000"):
+    """Tra (rows, canh_bao) hoac None neu anh khong xac nhan. Hoi TRUOC khi tao client OpenAI."""
+    if not confirm(ESTIMATE + ("\n" + LATENCY_ESTIMATE if with_latency else "")):
+        return None
+    import build_db
+    import eval_multiturn
+    import eval_retrieval
+    import eval_score
+    import eval_synth
+    from app.core.llm import get_llm
+    from app.tools.context import ToolContext
+
+    today, warn = _today(), []
+    ctx = ToolContext.from_tables(build_db.build_rows())
+    ev = ROOT / "backend" / "tests" / "eval"
+    rows = collect_entity(ctx, list(csv.DictReader((ev / "entity_cases.csv").open(encoding="utf-8-sig"))), today)
+
+    cases = list(csv.DictReader((ev / "router_cases.csv").open(encoding="utf-8-sig")))
+    picks = list(csv.DictReader((ev / "router_pick_cases.csv").open(encoding="utf-8")))
+    cache = eval_router.load_cache(eval_router.CACHE)
+    try:
+        rows += await collect_router(cases, picks, ctx, cache, date.fromisoformat(router_day), inner=get_llm())
+    finally:                                              # giu cac lan goi da tra tien
+        eval_router.save_cache(eval_router.CACHE, cache)
+
+    res, log, wall = await eval_synth.run(None)
+    eval_synth.OUT.write_text(eval_synth.report(res, log, wall), encoding="utf-8")
+    rows += collect_traces(_write_traces(res, ""), eval_score.keyed_cases())
+    warn.append(f"Synthesizer: {_llm_errors(res)} lỗi LLM")
+
+    hres, _, _ = await eval_synth.run(None, eval_synth.HOLDOUT)
+    _write_traces(hres, "_holdout")
+    rows += holdout_rows([(c, eval_score.score_case(c, c["trace"])) for c in hres], today)
+    warn.append(f"Bộ giữ riêng: {_llm_errors(hres)} lỗi LLM")
+
+    mres, mlog = await eval_multiturn.run()
+    eval_multiturn.ROOT.joinpath("docs", "ghi_chu", f"{today} - Do nhieu luot.md").write_text(
+        eval_multiturn.report(mres, mlog, today), encoding="utf-8")
+    _write_traces(mres, "_multiturn")
+    rows.append(Row("AC6", "Hội thoại nhiều lượt", sum(r["dat"] for r in mres), len(mres), 0.90,
+                    "`multiturn_cases.csv`", today, "ngưỡng đề xuất"))
+    warn.append(f"Nhiều lượt: {sum(r['llm_error'] for r in mres)} lỗi LLM")
+
+    labeled = [x for x in await eval_retrieval.run() if "muc_do" in x]
+    sm = eval_retrieval.summarize(labeled, eval_retrieval.LOW_CONFIDENCE)
+    has, none = sm["co_tra_loi"], sm["khong"]
+    src = "`retrieval_labels.csv`"
+    rows += [Row("Phụ", "Tìm văn bản đúng tài liệu (hit@5)", has["doc"], has["n"], None, src, today),
+             Row("Phụ", "Tìm văn bản đúng Điều / đoạn (hit@5)", has["chunk"], has["n"], None, src, today),
+             Row("Phụ", "Câu tài liệu không có: dưới ngưỡng tin cậy (B12)", none["duoi_nguong"], none["n"], None,
+                 src, today)]
+
+    if with_latency:
+        import eval_latency
+        lat = [r for r in await eval_latency.run(url) if "error" not in r]
+        p50 = eval_latency.percentile([r["ttft"] for r in lat], 50)
+        p95 = eval_latency.percentile([r["ttft"] for r in lat], 95)
+        rows.append(Row("PRD 22", "TTFT P50 / P95 (máy local)", None, None, None, "`eval_latency.py`", today,
+                        text=f"{p50:.2f} s / {p95:.2f} s", need_text="< 2 s / < 4 s", ok=p50 < 2 and p95 < 4))
+    else:
+        rows.append(Row("PRD 22", "TTFT P50 < 2 s, P95 < 4 s", None, None, None, "thêm `--with-latency`", None))
+    rows += collect_tests(today) + collect_smalltalk(today)
+    order = ["AC1", "AC2", "AC3", "AC4", "AC5", "AC6", "AC7", "AC8", "AC9", "PRD 22", "Phụ"]
+    return sorted(rows, key=lambda r: order.index(r.ac)), warn
+
+
+def _ask(text: str) -> bool:
+    print(text)
+    return input("Chạy và trả phí? [y/N] ").strip().lower() in ("y", "yes", "co", "có")
+
+
 def main() -> None:
     import argparse
     import asyncio
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--free", action="store_true", help="(mac dinh) khong goi OpenAI")
+    ap.add_argument("--full", action="store_true", help="TON TIEN: chay that tat ca, hoi xac nhan truoc")
+    ap.add_argument("--yes", action="store_true", help="bo hoi xac nhan (chi khi anh da cho phep)")
+    ap.add_argument("--with-latency", action="store_true", help="them do tre qua API (can server dang chay)")
     ap.add_argument("--router-day", default=router_day_default(), help="ngay khoa cache Router (YYYY-MM-DD)")
-    ap.add_argument("--traces", type=Path, default=latest("*.jsonl", TRACES), help="file vet cua eval_synth.py")
+    ap.add_argument("--traces", type=Path, default=latest(SYNTH_TRACE, TRACES), help="file vet cua eval_synth.py")
     a = ap.parse_args()
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-    rows = asyncio.run(run_free(a.router_day, a.traces))
-    today = _today()
-    out = ROOT / "docs" / "ghi_chu" / f"{today} - Danh gia tong.md"
-    out.write_text(build_report(rows, mode="free", today=today), encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
-    print(out.read_text(encoding="utf-8"))
+    today, warn = _today(), []
+    if a.full:
+        got = asyncio.run(run_full(a.router_day, a.with_latency, (lambda t: True) if a.yes else _ask))
+        if got is None:
+            print("Không chạy (chưa xác nhận).")
+            return
+        rows, warn = got
+    else:
+        rows = asyncio.run(run_free(a.router_day, a.traces))
+    text = build_report(rows, mode="full" if a.full else "free", today=today)
+    if warn:
+        text += "\n**Kiểm lỗi LLM trước khi tin số:** " + " · ".join(warn) + "\n"
+    out = ROOT / "docs" / "ghi_chu" / f"{today} - Danh gia tong.md"
+    out.write_text(text, encoding="utf-8")
+    print(text)
     print("->", out.relative_to(ROOT))
 
 
