@@ -463,3 +463,27 @@ async def test_review5_ban_goi_lai_te_hon_thi_giu_ban_dau(second):
     r = await route("Do self-funded international students pay a different tuition fee?", empty_context(),
                     client=client, model="x")
     assert comp.n == 2 and r.calls and r.calls[0].tool == "rag_search" and r.need == "Do self-funded students pay more?"
+
+
+# ---------------------------------------------------------------- AC6 (chan doan 2026-12-04): "nganh nay"
+TUITION_KHMT = {"tool": "tuition_fees", "args": {"programs": ["Khoa học Máy tính"]}}
+
+
+async def test_ngu_canh_go_mo_ho_khi_router_tu_doi_ma_thanh_ten(ctx):
+    """H01-3 / H08-2 do 2026-12-04: Router doi IT1 (ngu canh) thanh ten "Khoa hoc May tinh" (mo ho IT1 / TROY-IT)
+    -> bot hoi lai du nguoi dung dang noi ro IT1. Ten KHONG co trong cau + dung 1 ung vien la nganh ngu canh -> IT1."""
+    client, _ = fake_client(llm(topic="hoc_phi", calls=[TUITION_KHMT], refers_to_context=True))
+    r = await route("Học phí ngành này bao nhiêu?", {**empty_context(), "programs": ["IT1"]},
+                    client=client, model="x", tctx=ctx)
+    assert r.calls[0].args.programs == ["IT1"] and any("ngữ cảnh" in f for f in r.fixes)
+
+
+@pytest.mark.parametrize("question,programs", [
+    ("Học phí ngành này bao nhiêu?", []),                       # khong co ngu canh: giu, de tool hoi lai
+    ("Học phí ngành này bao nhiêu?", ["IT2"]),                  # nganh ngu canh khong phai ung vien: giu
+    ("Học phí ngành Khoa học Máy tính bao nhiêu?", ["IT1"]),    # chinh nguoi dung go ten mo ho: phai hoi lai
+])
+async def test_ngu_canh_khong_go_mo_ho_khi_khong_chac(ctx, question, programs):
+    client, _ = fake_client(llm(topic="hoc_phi", calls=[TUITION_KHMT], refers_to_context=True))
+    r = await route(question, {**empty_context(), "programs": programs}, client=client, model="x", tctx=ctx)
+    assert r.calls[0].args.programs == ["Khoa học Máy tính"]

@@ -272,3 +272,30 @@ def fix_academic_years(calls: list, question: str) -> list[str]:
                 c.args.years = [y for y in c.args.years if y != b]
                 out.append(f"tuition_fees.years: bỏ {b} (năm học {a}-{b})")
     return out
+
+
+def prefer_context_programs(calls: list, question: str, programs: list[str], resolve) -> list[str]:
+    """AC6 (chan doan 2026-12-04, H01-3 / H08-2): "Hoc phi nganh nay?" khi dang noi IT1 -> Router doi ma ngu canh
+    thanh TEN lay tu lich su ("Khoa hoc May tinh"), ten nay mo ho IT1 / TROY-IT -> bot hoi lai vo ly.
+
+    Chi doi khi CHAC: gia tri KHONG co trong cau (Router tu dien) + resolver bao mo ho + DUNG MOT ung vien la nganh
+    ngu canh da xac nhan. Nguoi dung tu go ten mo ho thi van hoi lai. `resolve(value, "program") -> Resolution`."""
+    if not programs:
+        return []
+    qn, fixes = f" {normalize(question)} ", []
+    for call in calls:
+        values = getattr(call.args, "programs", None)
+        if not values:
+            continue
+        new = []
+        for v in values:
+            n = normalize(v)
+            r = resolve(v, "program") if n and f" {n} " not in qn else None
+            hit = [c for c in (r.codes if r and r.status == "clarify" else []) if c in programs]
+            if len(hit) == 1:
+                fixes.append(f'{call.tool}.programs: "{v}" (Router tự điền, mơ hồ) → {hit[0]} theo ngữ cảnh')
+                new.append(hit[0])
+            else:
+                new.append(v)
+        call.args.programs = new
+    return fixes
