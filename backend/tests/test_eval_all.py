@@ -185,3 +185,12 @@ async def test_full_khong_xac_nhan_thi_khong_goi_api(monkeypatch):
         raise AssertionError("khong duoc goi OpenAI khi chua xac nhan")
     monkeypatch.setattr("app.core.llm.get_llm", boom)
     assert await eval_all.run_full(router_day="2026-11-26", with_latency=False, confirm=lambda text: False) is None
+
+
+def test_do_tre_khong_do_duoc_thi_khong_bao_dat():
+    """Review 2026-12-04: moi cau do tre deu loi -> khong duoc hien 0,00 s 'dat'."""
+    from eval_all import latency_row
+    row = latency_row([], "d")
+    assert row.ok is None and "không đo được" in row.text
+    assert "✅" not in build_report([row], mode="full", today="d")
+

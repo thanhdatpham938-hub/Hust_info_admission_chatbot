@@ -395,16 +395,24 @@ async def run_full(router_day: str, with_latency: bool, confirm, url: str = "htt
 
     if with_latency:
         import eval_latency
-        lat = [r for r in await eval_latency.run(url) if "error" not in r]
-        p50 = eval_latency.percentile([r["ttft"] for r in lat], 50)
-        p95 = eval_latency.percentile([r["ttft"] for r in lat], 95)
-        rows.append(Row("PRD 22", "TTFT P50 / P95 (máy local)", None, None, None, "`eval_latency.py`", today,
-                        text=f"{p50:.2f} s / {p95:.2f} s", need_text="< 2 s / < 4 s", ok=p50 < 2 and p95 < 4))
+        rows.append(latency_row([r for r in await eval_latency.run(url) if "error" not in r], today))
     else:
         rows.append(Row("PRD 22", "TTFT P50 < 2 s, P95 < 4 s", None, None, None, "thêm `--with-latency`", None))
     rows += collect_tests(today) + collect_smalltalk(today)
     order = ["AC1", "AC2", "AC3", "AC4", "AC5", "AC6", "AC7", "AC8", "AC9", "PRD 22", "Phụ"]
     return sorted(rows, key=lambda r: order.index(r.ac)), warn
+
+
+def latency_row(lat: list[dict], today: str) -> Row:
+    """Khong co cau nao do duoc (server tat, 429 lien tuc) -> 'khong do duoc', khong bao dat voi 0,00 s (review)."""
+    if not lat:
+        return Row("PRD 22", "TTFT P50 / P95 (máy local)", None, None, None, "`eval_latency.py`", today,
+                   text="không đo được (mọi câu lỗi)", need_text="< 2 s / < 4 s", ok=None)
+    import eval_latency
+    p50 = eval_latency.percentile([r["ttft"] for r in lat], 50)
+    p95 = eval_latency.percentile([r["ttft"] for r in lat], 95)
+    return Row("PRD 22", "TTFT P50 / P95 (máy local)", None, None, None, "`eval_latency.py`", today,
+               text=f"{p50:.2f} s / {p95:.2f} s", need_text="< 2 s / < 4 s", ok=p50 < 2 and p95 < 4)
 
 
 def _ask(text: str) -> bool:

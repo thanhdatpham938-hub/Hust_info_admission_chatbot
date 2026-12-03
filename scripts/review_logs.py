@@ -25,12 +25,13 @@ CASE_COLUMNS = ("id", "group", "source", "question", "tool_ky_vong", "doan_dung"
 WORTH_REASONS = {"not_found", "low_confidence", "off_topic"}
 
 
-def summarize(rows: list[dict]) -> dict:
+def summarize(rows: list[dict], tz=None) -> dict:
+    """tz: mui gio de nhom chi phi theo ngay (None = gio may)."""
     ttft = [r["ttft_ms"] for r in rows if r.get("ttft_ms") is not None]
     total = [r["total_ms"] for r in rows if r.get("total_ms") is not None and not r.get("cancelled")]
     cost: dict[str, float] = defaultdict(float)
     for r in rows:
-        cost[r["created_at"].astimezone().date().isoformat()] += float(r.get("cost_usd") or 0)   # ngay theo gio may
+        cost[r["created_at"].astimezone(tz).date().isoformat()] += float(r.get("cost_usd") or 0)
     return {
         "n": len(rows),
         "by_reason": Counter(r.get("fallback_reason") or ("bị huỷ" if r.get("cancelled") else "trả lời") for r in rows),
@@ -57,7 +58,9 @@ def to_case_rows(rows: list[dict], day: str) -> list[dict]:
                            f"viết lại {r['rewrites']}" if (r.get("rewrites") or 0) >= 1 else None,
                            "bản dựng từ dữ liệu" if r.get("used_template") else None) if x]
         out.append({c: "" for c in CASE_COLUMNS} | {
-            "id": f"L{day.replace('-', '')}-{i:02d}", "group": "log", "source": f"log_{day}",
+            # Ma theo id dong log (review 2026-12-04): xuat hai lan trong ngay khong trung ma
+            "id": f"L{day.replace('-', '')}-{r['id'] if r.get('id') is not None else f'{i:02d}'}",
+            "group": "log", "source": f"log_{day}",
             "question": r["question"], "nguon_dap_an": "log: " + "; ".join(why)})
     return out
 
@@ -67,7 +70,7 @@ async def fetch(days: int) -> list[dict]:
     sink = await open_log_sink()
     try:
         async with sink.pool.connection() as con:
-            cur = await con.execute("SELECT created_at, question, answer, intent, fallback_reason, error_code, "
+            cur = await con.execute("SELECT id, created_at, question, answer, intent, fallback_reason, error_code, "
                                     "used_template, rewrites, cancelled, ttft_ms, total_ms, cost_usd "
                                     "FROM app.turn_logs WHERE created_at >= now() - make_interval(days => %s) "
                                     "ORDER BY created_at", (days,))
