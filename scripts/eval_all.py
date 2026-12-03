@@ -439,7 +439,8 @@ def main() -> None:
     text = build_report(rows, mode="full" if a.full else "free", today=today)
     if warn:
         text += "\n**Kiểm lỗi LLM trước khi tin số:** " + " · ".join(warn) + "\n"
-    out = ROOT / "docs" / "ghi_chu" / f"{today} - Danh gia tong.md"
+    # Ten rieng cho lan chay full: --free cung ngay khong duoc ghi de bao cao moc da tra tien (2026-12-04)
+    out = ROOT / "docs" / "ghi_chu" / f"{today} - Danh gia tong{' (full)' if a.full else ''}.md"
     out.write_text(text, encoding="utf-8")
     print(text)
     print("->", out.relative_to(ROOT))
