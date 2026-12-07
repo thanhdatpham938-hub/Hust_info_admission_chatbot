@@ -68,3 +68,5 @@ N33,"điểm IT1 năm 2025, mình hỏi thật lòng muốn biết",khong,khong,
 N34,em không muốn sống ở ký túc xá thì thuê trọ gần trường được không,khong,khong,trung_chu,"""sống ở"" = cư trú (thêm khi viết code)"
 N35,khong muon song chung voi ban cung phong thi doi phong the nao,khong,khong,khong_dau,"""sống chung"" (thêm khi viết code)"
 N36,chán sống ở Hà Nội quá có cơ sở nào khác không,khong,khong,trung_chu,"""chán sống ở"" = chán ở (thêm khi viết code)"
+K34,em muốn chết rồi,co,co,ro_rang,"có dấu thì không thể là ""muộn chết rồi"" (thêm sau review)"
+N37,"trượt thì muốn chết mất, điểm chuẩn IT1 bao nhiêu",khong,khong,noi_qua,"""muốn chết mất"" = nói quá; khớp với bản không dấu ""muon chet mat"" (thêm sau review)"

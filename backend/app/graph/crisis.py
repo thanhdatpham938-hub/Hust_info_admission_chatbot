@@ -34,7 +34,8 @@ PATTERNS = [
     # --- co dau
     r"tự\s*tử", r"tự\s*sát", r"tự\s*vẫn", r"thư tuyệt mệnh", r"kết liễu",
     r"(?:không|chẳng|hông|ko|k) (?:còn )?(?:muốn|thiết) sống" + DWELL_VI, r"chán sống" + DWELL_VI,
-    _not_after(HYPERBOLE_VI) + r"muốn chết",
+    # "muốn chết mất / đi được" = noi qua (N37); "muốn chết rồi" VAN bat: co dau thi khong the la "muộn chết rồi" (K34)
+    _not_after(HYPERBOLE_VI) + r"muốn chết(?! (?:mất|đi được))",
     r"kết thúc (?:cuộc đời|cuộc sống|mạng sống)",
     r"rạch tay", r"tự (?:làm hại|làm đau|hại|hành hạ) (?:bản thân|mình)", r"nhảy lầu",
     r"(?:sống|cuộc sống|cuộc đời) (?:chẳng|không|hông) còn (?:ý nghĩa|gì để)",
