@@ -18,7 +18,7 @@ async def test_viet_lai_mot_lan_thi_vet_giu_du_hai_ban_nhap():
     assert len(t["verify_log"]) == 2 and t["verify_log"][0] and not t["verify_log"][1]
     assert t["rewrites"] == 1 and t["answer"].startswith("Đã có kết quả tra cứu IT1 năm 2025.")
     assert t["tools"] == [{"tool": "admission_scores", "args": {"programs": ["IT1"], "years": [2025], "methods": []},
-                           "status": "ok", "missing": []}]
+                           "status": "ok", "missing": [], "resolved": [{"entity_type": "program", "codes": ["IT1"]}]}]
 
 
 async def test_luot_bi_cong_chan_khong_co_router_van_ghi_duoc_vet():
@@ -39,3 +39,16 @@ async def test_doc_lai_vet_tu_json_chay_lai_verify_ra_dung_ket_qua_da_ghi():
     t = json.loads(json.dumps(trace_of(r["_state"]["turn"]), ensure_ascii=False))
     replay = [verify(d, t["evidence"])[1] for d in t["drafts"]]
     assert replay == t["verify_log"] and replay[0] and not replay[1]
+
+
+def test_vet_ghi_ma_tool_da_nhan_dang():
+    """PLAN Dot 2 buoc C (Q3): Router hay dien TEN ("Kỹ thuật máy tính", "điểm thi THPT"); vet phai co MA tool da
+    nhan dang de cham tham so nganh / phuong thuc (AC6)."""
+    turn = {"question": "q", "calls": [{"tool": "admission_scores",
+                                        "args": {"programs": ["Kỹ thuật máy tính"], "methods": ["điểm thi THPT"]}}],
+            "results": [{"status": "ok", "resolved": [
+                {"mention": "Kỹ thuật máy tính", "entity_type": "program", "codes": ["IT2"], "matched_by": "exact"},
+                {"mention": "điểm thi THPT", "entity_type": "method", "codes": ["THPT"], "matched_by": "exact"}]}]}
+    assert trace_of(turn)["tools"][0]["resolved"] == [{"entity_type": "program", "codes": ["IT2"]},
+                                                      {"entity_type": "method", "codes": ["THPT"]}]
+

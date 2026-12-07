@@ -8,6 +8,8 @@ Tai nguyen dong bang AsyncExitStack (review 2026-11-27): buoc nao loi khi mo thi
 mot cai dong loi khong lam bo sot cac cai con lai.
 """
 
+import asyncio
+import contextlib
 import logging
 from contextlib import AsyncExitStack
 
@@ -19,15 +21,47 @@ from app.graph.build import build_graph
 from app.graph.checkpoint import close_checkpointer, open_checkpointer, ping
 from app.graph.nodes import GraphDeps
 from app.graph.router import route
+from app.graph.run import flush_pending
+from app.observability.pg_sink import PgLogSink, open_sink_or_none
 from app.tools.context import ToolContext
 from app.tools.rag_tool import close_retriever
 
 log = logging.getLogger(__name__)
+PURGE_EVERY_S = 24 * 3600          # don log qua han moi ngay (PLAN Dot 2 buoc E)
+
+
+async def _dataset_version() -> str | None:
+    """Chi de gan vao log; doc loi khong duoc chan server khoi dong (review 2026-12-04)."""
+    try:
+        return (await fetch_one("SELECT dataset_version FROM build_info LIMIT 1") or {}).get("dataset_version")
+    except Exception as e:                                 # noqa: BLE001
+        log.warning("Khong doc duoc dataset_version cho log: %s", e)
+        return None
+
+
+async def _stop(task: asyncio.Task) -> None:
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
+
+async def _purge_daily(sink: PgLogSink, days: int) -> None:
+    """Don ngay khi mo roi moi 24 gio; loi chi canh bao (log la phu)."""
+    while True:
+        try:
+            n = await sink.purge(days)
+            if n:
+                log.info("Da xoa %d ban ghi log qua %d ngay", n, days)
+        except Exception as e:                             # noqa: BLE001
+            log.warning("Don log loi: %s", e)
+        await asyncio.sleep(PURGE_EVERY_S)
 
 
 class Runtime:
-    def __init__(self, graph, saver, qdrant: AsyncQdrantClient, stack: AsyncExitStack) -> None:
+    def __init__(self, graph, saver, qdrant: AsyncQdrantClient, stack: AsyncExitStack,
+                 sink: PgLogSink | None = None, sink_state: str = "off") -> None:
         self.graph, self.saver, self.qdrant, self._stack = graph, saver, qdrant, stack
+        self.sink, self._sink_state = sink, sink_state         # run_turn(..., sink=runtime.sink) qua API (buoc D/E)
 
     @classmethod
     async def open(cls) -> "Runtime":
@@ -50,7 +84,15 @@ class Runtime:
             # synthesize=None -> Synthesizer that (app.graph.synthesizer.generate, co stream)
             graph = build_graph(GraphDeps(route=route, tool_ctx=tool_ctx, program_group=ctx.program_group,
                                           program_names=ctx.program_names), checkpointer=saver)
-            return cls(graph, saver, qdrant, stack.pop_all())   # mo xong: chuyen quyen dong cho Runtime.close
+            # Log tung luot (PLAN Dot 2 buoc E): mo loi / tat -> sink None, server van chay
+            version = await _dataset_version() if s.turn_log_enabled else None
+            sink, sink_state = await open_sink_or_none(s.turn_log_enabled, dataset_version=version)
+            if sink is not None:
+                stack.push_async_callback(sink.close)
+                stack.push_async_callback(flush_pending)          # chay TRUOC sink.close (LIFO): khong mat luot cuoi
+                purge = asyncio.create_task(_purge_daily(sink, s.turn_log_retention_days))
+                stack.push_async_callback(_stop, purge)
+            return cls(graph, saver, qdrant, stack.pop_all(), sink, sink_state)   # chuyen quyen dong cho Runtime.close
 
     async def health(self) -> dict:
         """Tung phan "ok" / "error"; khong goi OpenAI (Q8)."""
@@ -74,6 +116,16 @@ class Runtime:
         except Exception as e:                             # noqa: BLE001
             log.warning("health checkpointer: %s", e)
             out["checkpointer"] = "error"
+        # turn_log chi de bao: API khong tinh vao trang thai chung (log hong khong lam health 503)
+        if self.sink is None:
+            out["turn_log"] = self._sink_state
+        else:
+            try:
+                await self.sink.ping()
+                out["turn_log"] = "ok"
+            except Exception as e:                             # noqa: BLE001
+                log.warning("health turn_log: %s", e)
+                out["turn_log"] = "error"
         return {**out, "dataset_version": version}
 
     async def close(self) -> None:
