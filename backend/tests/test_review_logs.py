@@ -52,3 +52,9 @@ def test_ma_ca_nhap_theo_id_dong_log_khong_trung_giua_hai_lan_xuat():
     b = to_case_rows([r(id=42, fallback_reason="low_confidence")], "2026-12-05")
     assert a[0]["id"] == "L20261205-17" and b[0]["id"] == "L20261205-42"
 
+
+
+def test_dem_luot_khung_hoang_tu_vet():
+    """PLAN Dot 3 buoc C: dem so luot co khoi ho tro de xem lai (bo sot / bat nham) — khong xuat thanh ca nhap."""
+    rows = [r(crisis=True), r(crisis=False), r()]          # fetch tach co crisis tu cot trace
+    assert summarize(rows, tz=timezone.utc)["crisis"] == 1

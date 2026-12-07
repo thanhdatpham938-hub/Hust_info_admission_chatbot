@@ -37,4 +37,5 @@ def trace_of(turn: dict) -> dict:
         "fallback_reason": turn.get("fallback_reason"),
         "used_template": bool(turn.get("used_template")),
         "rewrites": turn.get("retry", 0),
+        "crisis": bool(turn.get("crisis")),           # PLAN Dot 3 buoc C: luot co khoi ho tro
     }
