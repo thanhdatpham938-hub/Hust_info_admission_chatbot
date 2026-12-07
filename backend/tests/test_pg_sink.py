@@ -122,3 +122,40 @@ async def test_dau_cuoi_run_turn_ghi_mot_dong_da_che():
     finally:
         await cleanup(sink, tid)
         await sink.close()
+
+
+async def test_xoa_log_cua_mot_hoi_thoai():
+    """B08 (anh chot Q5): xoa hoi thoai thi xoa ca log cua no; log hoi thoai khac giu nguyen."""
+    gone, kept = f"test-{uuid.uuid4()}", f"test-{uuid.uuid4()}"
+    sink = await open_log_sink()
+    try:
+        await sink.write(row(gone))
+        await sink.write(row(gone))
+        await sink.write(row(kept))
+        assert await sink.delete_thread(gone) == 2
+        assert await fetch(sink, gone) == [] and len(await fetch(sink, kept)) == 1
+    finally:
+        await cleanup(sink, kept)
+        await sink.close()
+
+
+async def test_runtime_xoa_hoi_thoai_xoa_ca_checkpoint_lan_log():
+    """B08 dau cuoi tren Postgres that: Runtime.delete_thread (API goi) xoa checkpoint (langgraph) + log (app)."""
+    from contextlib import AsyncExitStack
+
+    from app.graph.checkpoint import close_checkpointer, open_checkpointer
+    from app.runtime import Runtime
+    from langgraph.checkpoint.base import empty_checkpoint
+    tid = str(uuid.uuid4())
+    saver, sink = await open_checkpointer(), await open_log_sink()
+    try:
+        await saver.aput({"configurable": {"thread_id": tid, "checkpoint_ns": ""}}, empty_checkpoint(), {}, {})
+        await sink.write(row(tid))
+        rt = Runtime(graph=None, saver=saver, qdrant=None, stack=AsyncExitStack(), sink=sink)
+        await rt.delete_thread(tid)
+        assert await saver.aget_tuple({"configurable": {"thread_id": tid}}) is None
+        assert await fetch(sink, tid) == []
+    finally:
+        await cleanup(sink, tid)
+        await sink.close()
+        await close_checkpointer(saver)

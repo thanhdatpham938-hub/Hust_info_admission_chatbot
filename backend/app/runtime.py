@@ -11,6 +11,7 @@ mot cai dong loi khong lam bo sot cac cai con lai.
 import asyncio
 import contextlib
 import logging
+from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
 
 from qdrant_client import AsyncQdrantClient
@@ -18,7 +19,12 @@ from qdrant_client import AsyncQdrantClient
 from app.core.config import get_settings
 from app.db.pool import close_pool, fetch_one, open_pool
 from app.graph.build import build_graph
-from app.graph.checkpoint import close_checkpointer, open_checkpointer, ping
+from app.graph.checkpoint import (
+    close_checkpointer,
+    open_checkpointer,
+    ping,
+    purge_threads,
+)
 from app.graph.nodes import GraphDeps
 from app.graph.router import route
 from app.graph.run import flush_pending
@@ -27,7 +33,7 @@ from app.tools.context import ToolContext
 from app.tools.rag_tool import close_retriever
 
 log = logging.getLogger(__name__)
-PURGE_EVERY_S = 24 * 3600          # don log qua han moi ngay (PLAN Dot 2 buoc E)
+PURGE_EVERY_S = 24 * 3600          # don log (Dot 2 buoc E) + hoi thoai (Dot 3 buoc D) qua han moi ngay
 
 
 async def _dataset_version() -> str | None:
@@ -45,15 +51,15 @@ async def _stop(task: asyncio.Task) -> None:
         await task
 
 
-async def _purge_daily(sink: PgLogSink, days: int) -> None:
-    """Don ngay khi mo roi moi 24 gio; loi chi canh bao (log la phu)."""
+async def _purge_daily(what: str, job: Callable[[], Awaitable[int]]) -> None:
+    """Don ngay khi mo roi moi 24 gio; loi chi canh bao (don la viec phu, khong duoc lam sap server)."""
     while True:
         try:
-            n = await sink.purge(days)
+            n = await job()
             if n:
-                log.info("Da xoa %d ban ghi log qua %d ngay", n, days)
+                log.info("Da xoa %d %s qua han", n, what)
         except Exception as e:                             # noqa: BLE001
-            log.warning("Don log loi: %s", e)
+            log.warning("Don %s loi: %s", what, e)
         await asyncio.sleep(PURGE_EVERY_S)
 
 
@@ -73,6 +79,9 @@ class Runtime:
             ctx = await ToolContext.load()
             saver = await open_checkpointer()
             stack.push_async_callback(close_checkpointer, saver)
+            # B08: hoi thoai khong dung qua N ngay tu xoa (anh chot 30) — chay ca khi log tat
+            threads = asyncio.create_task(_purge_daily("hoi thoai", lambda: purge_threads(saver, s.thread_retention_days)))
+            stack.push_async_callback(_stop, threads)
             # Client Qdrant RIENG cho /api/health: Retriever tao kem AsyncOpenAI, thieu OPENAI_API_KEY thi nem loi ->
             # health bao nham Qdrant hong (Q8: health khong phu thuoc OpenAI)
             qdrant = AsyncQdrantClient(url=s.qdrant_url.replace("localhost", "127.0.0.1"), timeout=5)
@@ -90,9 +99,16 @@ class Runtime:
             if sink is not None:
                 stack.push_async_callback(sink.close)
                 stack.push_async_callback(flush_pending)          # chay TRUOC sink.close (LIFO): khong mat luot cuoi
-                purge = asyncio.create_task(_purge_daily(sink, s.turn_log_retention_days))
+                purge = asyncio.create_task(_purge_daily("ban ghi log", lambda: sink.purge(s.turn_log_retention_days)))
                 stack.push_async_callback(_stop, purge)
             return cls(graph, saver, qdrant, stack.pop_all(), sink, sink_state)   # chuyen quyen dong cho Runtime.close
+
+    async def delete_thread(self, thread_id: str) -> None:
+        """B08 (PLAN Dot 3 buoc D): nguoi dung xoa hoi thoai -> xoa checkpoint VA log cua no (anh chot Q5). Loi thi
+        nem ra: API tra 500, frontend bao "chua xoa duoc tren may chu" (don tu dong sau 30 ngay la luoi an toan)."""
+        await self.saver.adelete_thread(thread_id)
+        if self.sink is not None:
+            await self.sink.delete_thread(thread_id)
 
     async def spent_since(self, since) -> tuple[float, int]:
         """(USD, so luot) tu `since` cho tran ngay khi mo server (PLAN Dot 3 buoc B). Log tat -> (0, 0): tran ngay

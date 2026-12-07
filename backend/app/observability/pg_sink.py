@@ -59,6 +59,12 @@ class PgLogSink:
                                     (days,))
             return cur.rowcount
 
+    async def delete_thread(self, thread_id: str) -> int:
+        """B08 (anh chot Q5 dot 3): nguoi dung xoa hoi thoai -> xoa ca log cua no. Tra so dong da xoa."""
+        async with self.pool.connection() as con:
+            cur = await con.execute(f"DELETE FROM {SCHEMA}.turn_logs WHERE thread_id = %s", (thread_id,))
+            return cur.rowcount
+
     async def totals_since(self, since) -> tuple[float, int]:
         """(tong USD, so luot) tu moc `since` (datetime co mui gio) — tran ngay doc lai khi mo server (PLAN Dot 3 B).
         Luot chi phi NULL (model chua co gia) van tinh vao so luot."""

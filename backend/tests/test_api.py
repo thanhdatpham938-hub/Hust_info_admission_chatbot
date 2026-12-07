@@ -131,7 +131,7 @@ async def test_health_ok_va_503_khi_mot_phan_hong():
         bad = await c.get("/api/health")
     assert ok.status_code == 200
     assert ok.json() == {"status": "ok", "postgres": "ok", "qdrant": "ok", "checkpointer": "ok",
-                         "dataset_version": "2026.1"}
+                         "dataset_version": "2026.1", "budget": "ok"}
     assert bad.status_code == 503 and bad.json()["status"] == "error" and bad.json()["postgres"] == "error"
 
 
@@ -186,6 +186,17 @@ async def test_qua_tan_suat_tra_429_het_cua_so_thi_goi_lai_duoc():
     assert over.status_code == 429 and over.json()["error_code"] == "RATE_LIMITED"
     assert over.headers["Retry-After"] == "30"
     assert again.status_code == 200
+
+
+async def test_sau_proxy_doi_x_forwarded_for_khong_ne_duoc_gioi_han():
+    """B09: client tu viet IP ben trai X-Forwarded-For; proxy (1 tang) noi IP that vao cuoi -> van bi dem chung."""
+    q = {"message": "Điểm IT1 2025?"}
+    async with client_for(FakeRuntime(), clock=Clock(), rate_limit_per_min=2, trusted_proxy_hops=1) as c:
+        codes = [(await c.post("/api/chat", json=q,
+                               headers={"X-Forwarded-For": f"9.9.9.{i}, 203.0.113.7"})).status_code for i in range(4)]
+        other = await c.post("/api/chat", json=q, headers={"X-Forwarded-For": "9.9.9.1, 198.51.100.2"})
+    assert codes == [200, 200, 429, 429]
+    assert other.status_code == 200                                        # nguoi khac (IP that khac) khong bi lien luy
 
 
 async def test_cors_cho_trinh_duyet_doc_retry_after():
@@ -290,3 +301,106 @@ async def test_health_log_hong_khong_lam_server_bao_loi():
     async with client_for(rt) as c:
         r = await c.get("/api/health")
     assert r.status_code == 200 and r.json()["status"] == "ok" and r.json()["turn_log"] == "error"
+
+
+# ================================================================ tran chi phi ngay (PLAN - Dot 3 buoc B)
+async def test_qua_tran_ngay_tra_503_kem_cau_mau_ca_hai_endpoint():
+    q = {"message": "Điểm IT1 2025?"}
+    async with client_for(FakeRuntime(), daily_turn_cap=1) as c:
+        first = await c.post("/api/chat", json=q)
+        over = await c.post("/api/chat", json=q)
+        over_stream = await c.post("/api/chat/stream", json=q)
+        health = await c.get("/api/health")
+    assert first.status_code == 200
+    for r in (over, over_stream):
+        assert r.status_code == 503 and r.json()["error_code"] == "DAILY_LIMIT"
+        assert "ts.hust.edu.vn" in r.json()["answer"]
+    # health chi bao con / het (khong lo so tien ra ngoai); het tran khong lam health 503
+    assert health.status_code == 200 and health.json()["budget"] == "exhausted"
+
+
+async def test_luot_da_chay_duoc_cong_vao_tran_ngay():
+    q = {"message": "Điểm IT1 2025?"}
+    async with client_for(FakeRuntime(), daily_turn_cap=2) as c:
+        codes = [(await c.post("/api/chat", json=q)).status_code for _ in range(3)]
+    assert codes == [200, 200, 503]
+
+
+class SeededRuntime(FakeRuntime):
+    """Runtime gia co log: hom nay da chay `turns` luot truoc khi khoi dong lai."""
+
+    def __init__(self, turns=0, fail=False):
+        super().__init__()
+        self.turns, self.fail, self.since = turns, fail, None
+
+    async def spent_since(self, since):
+        if self.fail:
+            raise RuntimeError("db hong")
+        self.since = since
+        return 0.0, self.turns
+
+
+async def test_khoi_dong_lai_giua_ngay_khong_xoa_so_luot_da_chay():
+    q = {"message": "Điểm IT1 2025?"}
+    rt = SeededRuntime(turns=1)
+    async with client_for(rt, daily_turn_cap=2) as c:
+        codes = [(await c.post("/api/chat", json=q)).status_code for _ in range(2)]
+    assert codes == [200, 503]
+    assert rt.since.hour == 0 and rt.since.utcoffset().total_seconds() == 7 * 3600     # 0 gio gio VN
+
+
+async def test_doc_chi_phi_hom_nay_loi_server_van_chay():
+    async with client_for(SeededRuntime(fail=True), daily_turn_cap=2) as c:
+        r = await c.post("/api/chat", json={"message": "Điểm IT1 2025?"})
+    assert r.status_code == 200
+
+
+# ================================================================ B08 xoa hoi thoai o may chu (PLAN - Dot 3 buoc D)
+class DeletingRuntime(FakeRuntime):
+    def __init__(self):
+        super().__init__()
+        self.deleted = []
+
+    async def delete_thread(self, tid: str) -> None:
+        self.deleted.append(tid)
+
+
+async def test_xoa_hoi_thoai_goi_runtime_tra_204():
+    rt, tid = DeletingRuntime(), str(uuid.uuid4())
+    async with client_for(rt) as c:
+        r = await c.delete(f"/api/threads/{tid}")
+    assert r.status_code == 204 and rt.deleted == [tid]
+
+
+async def test_xoa_thread_id_khong_phai_uuid_tra_422():
+    rt = DeletingRuntime()
+    async with client_for(rt) as c:
+        r = await c.delete("/api/threads/khong-phai-uuid")
+    assert r.status_code == 422 and r.json()["error_code"] == "INVALID_REQUEST" and rt.deleted == []
+
+
+async def test_xoa_hoi_thoai_dang_tra_loi_tra_409():
+    """Dang chay luot thi khong xoa: luot do se ghi checkpoint lai ngay sau khi xoa."""
+    rt, tid = DeletingRuntime(), str(uuid.uuid4())
+
+    async def slow(payload, issues, on_token=None):
+        await asyncio.sleep(0.3)
+        return await fake_synth(payload, issues)
+
+    rt.graph = build_graph(GraphDeps(route=FakeRouter(SCRIPT), tools=Tools().table(), program_group=GROUPS,
+                                     synthesize=slow))
+    async with client_for(rt) as c:
+        turn = asyncio.create_task(c.post("/api/chat", json={"thread_id": tid, "message": "Điểm IT1 2025?"}))
+        await asyncio.sleep(0.1)
+        busy = await c.delete(f"/api/threads/{tid}")
+        await turn
+        after = await c.delete(f"/api/threads/{tid}")
+    assert busy.status_code == 409 and busy.json()["error_code"] == "THREAD_BUSY"
+    assert after.status_code == 204 and rt.deleted == [tid]
+
+
+async def test_cors_cho_phep_delete():
+    hdr = {"Origin": "http://localhost:3000", "Access-Control-Request-Method": "DELETE"}
+    async with client_for(DeletingRuntime()) as c:
+        r = await c.options(f"/api/threads/{uuid.uuid4()}", headers=hdr)
+    assert r.status_code == 200 and "DELETE" in r.headers["access-control-allow-methods"]
