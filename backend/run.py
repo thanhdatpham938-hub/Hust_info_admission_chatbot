@@ -4,7 +4,9 @@
   SelectorEventLoop qua asyncio.run(loop_factory=...) (Python 3.12+). Khong dung --reload: tien trinh con tu tao vong
   lap, bo qua cho dat nay.
 - 1 worker: gioi han tan suat va khoa theo thread dem trong bo nho cua tien trinh.
-- --proxy-headers: sau proxy (Render) lay IP that tu X-Forwarded-For cho gioi han tan suat.
+- Sau proxy (deploy): dat TRUSTED_PROXY_HOPS trong .env (B09, PLAN Dot 3 buoc A); app tu lay IP that tu
+  X-Forwarded-For. TAT proxy_headers cua uvicorn: o che do forwarded_allow_ips="*" no lay IP DAU header (client tu
+  viet) va ghi de request.client -> ne duoc gioi han tan suat (B09 da tai hien).
 """
 
 import argparse
@@ -23,11 +25,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
-    ap.add_argument("--proxy-headers", action="store_true", help="bat khi chay sau proxy (deploy)")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    server = uvicorn.Server(uvicorn.Config(app, host=a.host, port=a.port, proxy_headers=a.proxy_headers,
-                                           forwarded_allow_ips="*" if a.proxy_headers else None))
+    server = uvicorn.Server(uvicorn.Config(app, host=a.host, port=a.port, proxy_headers=False))
     factory = asyncio.SelectorEventLoop if sys.platform == "win32" else None
     asyncio.run(server.serve(), loop_factory=factory)
 

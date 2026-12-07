@@ -13,6 +13,18 @@ WINDOW_S = 60.0
 SWEEP_EVERY = 1000         # moi 1.000 lan goi thi don khoa cu: khong phinh bo nho theo so IP / thread tung gap (review)
 
 
+def client_ip(peer: str, forwarded_for: str | None, hops: int) -> str:
+    """IP dung cho gioi han tan suat (B09, PLAN Dot 3 buoc A).
+
+    `hops` = so tang proxy CUA MINH dung truoc server. Moi proxy NOI IP no thay vao CUOI X-Forwarded-For, nen IP that
+    la phan tu thu `hops` tinh tu phai; phan ben trai do client tu viet -> khong tin. hops = 0 (chay may, khong proxy)
+    -> IP ket noi, bo qua header. Header ngan hon so tang (cau hinh sai / proxy khong ghi) -> IP ket noi."""
+    if hops <= 0 or not forwarded_for:
+        return peer
+    parts = [p.strip() for p in forwarded_for.split(",") if p.strip()]
+    return parts[-hops] if len(parts) >= hops else peer
+
+
 class RateLimiter:
     """Cua so truot 60 s. hit(key) ghi nhan mot lan goi; qua gioi han thi tra so giay phai cho (Retry-After)."""
 
