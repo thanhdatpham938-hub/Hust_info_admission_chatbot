@@ -69,3 +69,15 @@ export async function* streamChat(req: ChatRequest, opts: StreamOptions): AsyncG
   if (!answered) yield NETWORK;
   yield DONE;
 }
+
+/** B08: xoá hội thoại ở máy chủ (checkpoint + log). true = đã xoá; lỗi hay mất mạng → false, không ném lỗi
+ *  (giao diện đã xoá ở máy, chỉ báo "chưa xoá được trên máy chủ"; máy chủ tự dọn sau 30 ngày). */
+export async function deleteThread(id: string, opts: { baseUrl: string; fetch?: typeof fetch }): Promise<boolean> {
+  const doFetch = opts.fetch ?? fetch;
+  try {
+    const res = await doFetch(`${opts.baseUrl}/api/threads/${id}`, { method: "DELETE" });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
