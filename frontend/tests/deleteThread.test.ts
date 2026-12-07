@@ -17,4 +17,23 @@ describe("deleteThread", () => {
     expect(await deleteThread(ID, { baseUrl: "", fetch: err })).toBe(false);
     expect(await deleteThread(ID, { baseUrl: "", fetch: down })).toBe(false);
   });
+
+  test("409 (hội thoại vừa dừng, máy chủ chưa nhả khoá): chờ rồi thử lại, được thì true", async () => {
+    const codes = [409, 409, 204];
+    const f = vi.fn(async () => new Response(null, { status: codes.shift() }));
+    const waits: number[] = [];
+    const sleep = async (ms: number) => { waits.push(ms); };
+    expect(await deleteThread(ID, { baseUrl: "", fetch: f as unknown as typeof fetch, sleep })).toBe(true);
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(waits).toEqual([1000, 2000]);
+  });
+
+  test("429: chờ theo Retry-After (tối đa 10 s); vẫn bận sau 3 lần thì false", async () => {
+    const f = vi.fn(async () => new Response("{}", { status: 429, headers: { "Retry-After": "30" } }));
+    const waits: number[] = [];
+    const sleep = async (ms: number) => { waits.push(ms); };
+    expect(await deleteThread(ID, { baseUrl: "", fetch: f as unknown as typeof fetch, sleep })).toBe(false);
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(waits).toEqual([10000, 10000]);
+  });
 });

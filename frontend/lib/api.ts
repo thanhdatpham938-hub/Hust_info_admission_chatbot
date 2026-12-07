@@ -70,14 +70,31 @@ export async function* streamChat(req: ChatRequest, opts: StreamOptions): AsyncG
   yield DONE;
 }
 
-/** B08: xoá hội thoại ở máy chủ (checkpoint + log). true = đã xoá; lỗi hay mất mạng → false, không ném lỗi
- *  (giao diện đã xoá ở máy, chỉ báo "chưa xoá được trên máy chủ"; máy chủ tự dọn sau 30 ngày). */
-export async function deleteThread(id: string, opts: { baseUrl: string; fetch?: typeof fetch }): Promise<boolean> {
+/** B08: xoá hội thoại ở máy chủ (checkpoint + nội dung log). true = đã xoá; lỗi hay mất mạng → false, không ném
+ *  (giao diện đã xoá ở máy, chỉ báo "chưa xoá được trên máy chủ"; máy chủ tự dọn sau 30 ngày).
+ *  409 (vừa bấm Dừng / vừa trả lời xong, máy chủ chưa nhả khoá hội thoại) và 429: chờ rồi thử lại, tối đa 3 lần
+ *  (review đợt 3) — người dùng không còn bản ở máy để tự thử lại. */
+const DELETE_TRIES = 3;
+const MAX_WAIT_MS = 10_000;
+const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export async function deleteThread(
+  id: string,
+  opts: { baseUrl: string; fetch?: typeof fetch; sleep?: (ms: number) => Promise<void> },
+): Promise<boolean> {
   const doFetch = opts.fetch ?? fetch;
-  try {
-    const res = await doFetch(`${opts.baseUrl}/api/threads/${id}`, { method: "DELETE" });
-    return res.ok;
-  } catch {
-    return false;
+  const sleep = opts.sleep ?? realSleep;
+  for (let attempt = 1; attempt <= DELETE_TRIES; attempt++) {
+    let res: Response;
+    try {
+      res = await doFetch(`${opts.baseUrl}/api/threads/${id}`, { method: "DELETE" });
+    } catch {
+      return false;
+    }
+    if (res.ok) return true;
+    if ((res.status !== 409 && res.status !== 429) || attempt === DELETE_TRIES) return false;
+    const after = Number(res.headers.get("Retry-After"));
+    await sleep(Math.min(after > 0 ? after * 1000 : attempt * 1000, MAX_WAIT_MS));
   }
+  return false;
 }
