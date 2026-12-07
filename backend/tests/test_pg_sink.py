@@ -124,18 +124,32 @@ async def test_dau_cuoi_run_turn_ghi_mot_dong_da_che():
         await sink.close()
 
 
-async def test_xoa_log_cua_mot_hoi_thoai():
-    """B08 (anh chot Q5): xoa hoi thoai thi xoa ca log cua no; log hoi thoai khac giu nguyen."""
+async def test_xoa_log_cua_mot_hoi_thoai_giu_so_tien_cho_tran_ngay():
+    """B08 (anh chot Q5): xoa hoi thoai thi xoa NOI DUNG log (cau hoi, cau tra loi, vet, ma hoi thoai); log hoi thoai
+    khac giu nguyen. Review dot 3: GIU dong so tien / so luot — xoa han dong thi khoi dong lai server, tran ngay doc
+    totals_since thieu -> ne duoc tran bang cach xoa hoi thoai."""
+    from datetime import UTC, datetime, timedelta
+    since = datetime.now(UTC) - timedelta(hours=1)
     gone, kept = f"test-{uuid.uuid4()}", f"test-{uuid.uuid4()}"
     sink = await open_log_sink()
+    marker = f"bi mat {uuid.uuid4()}"
     try:
-        await sink.write(row(gone))
-        await sink.write(row(gone))
+        await sink.write(row(gone, question=marker))
+        await sink.write(row(gone, question=marker))
         await sink.write(row(kept))
+        before = await sink.totals_since(since)
         assert await sink.delete_thread(gone) == 2
         assert await fetch(sink, gone) == [] and len(await fetch(sink, kept)) == 1
+        async with sink.pool.connection() as con:
+            cur = await con.execute("SELECT count(*) AS n FROM app.turn_logs WHERE question = %s OR trace::text LIKE %s",
+                                    (marker, f"%{marker}%"))
+            assert (await cur.fetchone())["n"] == 0                       # noi dung da mat
+        assert await sink.totals_since(since) == before                    # so tien / so luot con nguyen
     finally:
         await cleanup(sink, kept)
+        async with sink.pool.connection() as con:                          # dong da xoa noi dung cua test
+            await con.execute("DELETE FROM app.turn_logs WHERE thread_id = '' AND prompt_version = 'abc123' "
+                              "AND created_at > now() - interval '1 hour'")
         await sink.close()
 
 

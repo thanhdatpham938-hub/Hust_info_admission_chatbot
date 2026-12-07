@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS {SCHEMA}.turn_logs (
   trace jsonb
 );
 CREATE INDEX IF NOT EXISTS turn_logs_created_at ON {SCHEMA}.turn_logs (created_at);
+CREATE INDEX IF NOT EXISTS turn_logs_thread_id ON {SCHEMA}.turn_logs (thread_id);
 COMMENT ON TABLE {SCHEMA}.turn_logs IS '{TABLE_VERSION}';
 """
 INSERT = (f"INSERT INTO {SCHEMA}.turn_logs ({', '.join(COLUMNS)}, dataset_version) "
@@ -60,9 +61,13 @@ class PgLogSink:
             return cur.rowcount
 
     async def delete_thread(self, thread_id: str) -> int:
-        """B08 (anh chot Q5 dot 3): nguoi dung xoa hoi thoai -> xoa ca log cua no. Tra so dong da xoa."""
+        """B08 (anh chot Q5 dot 3): nguoi dung xoa hoi thoai -> xoa NOI DUNG log cua no (cau hoi, cau tra loi, vet co
+        ca cau hoi, ma hoi thoai). GIU dong so tien / token / thoi gian (review dot 3): xoa han dong thi tran ngay doc lai
+        khi khoi dong (totals_since) thieu -> ne duoc tran; chi phi theo ngay cua review_logs.py cung thieu.
+        Tra so dong da xoa noi dung."""
         async with self.pool.connection() as con:
-            cur = await con.execute(f"DELETE FROM {SCHEMA}.turn_logs WHERE thread_id = %s", (thread_id,))
+            cur = await con.execute(f"UPDATE {SCHEMA}.turn_logs SET thread_id = '', question = '', answer = '', "
+                                    f"trace = NULL WHERE thread_id = %s", (thread_id,))
             return cur.rowcount
 
     async def totals_since(self, since) -> tuple[float, int]:

@@ -108,6 +108,9 @@ class Runtime:
         nem ra: API tra 500, frontend bao "chua xoa duoc tren may chu" (don tu dong sau 30 ngay la luoi an toan)."""
         await self.saver.adelete_thread(thread_id)
         if self.sink is not None:
+            # Ban ghi log ghi O NEN, khoa thread nha truoc khi INSERT xong (review dot 3): cho cac ban ghi dang ghi
+            # xong roi moi xoa, neu khong luot vua xong / vua bi huy van nam lai trong log
+            await flush_pending()
             await self.sink.delete_thread(thread_id)
 
     async def spent_since(self, since) -> tuple[float, int]:

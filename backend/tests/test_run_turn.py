@@ -257,3 +257,28 @@ async def test_bao_chi_phi_loi_van_co_final():
     g = paying_graph({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])])})
     events = [e async for e in run_turn(g, str(uuid.uuid4()), "Điểm IT1 2025?", None, on_cost=broken)]
     assert names(events)[-1] == "final"
+
+
+# ================================================================ B08 xoa ngay sau luot (review dot 3)
+async def test_xoa_hoi_thoai_ngay_sau_luot_khong_sot_ban_ghi_log_dang_ghi():
+    """Ban ghi log ghi O NEN; khoa thread nha ngay khi luot xong -> DELETE co the chay truoc INSERT. Runtime phai cho
+    cac ban ghi dang ghi xong roi moi xoa, neu khong cau hoi con nam lai trong log sau khi nguoi dung da xoa."""
+    from contextlib import AsyncExitStack
+
+    from app.runtime import Runtime
+
+    class SlowSink(Sink):
+        async def delete_thread(self, tid):
+            self.rows = [r for r in self.rows if r["thread_id"] != tid]
+
+    class Saver:
+        async def adelete_thread(self, tid):
+            pass
+
+    sink, tid = SlowSink(delay=0.3), str(uuid.uuid4())
+    g = make_graph({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])])})
+    [e async for e in run_turn(g, tid, "Điểm IT1 2025?", None, sink=sink)]
+    rt = Runtime(graph=None, saver=Saver(), qdrant=None, stack=AsyncExitStack(), sink=sink)
+    await rt.delete_thread(tid)                       # ban ghi van dang "ghi" (cham 0,3 s)
+    await drain()
+    assert [r for r in sink.rows if r["thread_id"] == tid] == []

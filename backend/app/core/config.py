@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     # So tang proxy cua minh truoc server (B09, PLAN Dot 3 buoc A). 0 = chay may: IP ket noi, bo qua X-Forwarded-For.
     # Deploy sau 1 proxy (Render/Railway) thi dat 1 — dat khi chon noi deploy (dot 6)
     trusted_proxy_hops: int = 0
+    # Xoa hoi thoai (B08) dem RIENG: don lich su sau khi vua hoi nhieu khong bi 429 (review dot 3)
+    delete_rate_limit_per_min: int = 60
     # Tran ca he thong moi ngay, gio VN (PLAN Dot 3 buoc B; anh chot 2026-12-07). Qua tran -> 503 DAILY_LIMIT
     daily_cost_cap_usd: float = 2.0
     daily_turn_cap: int = 3000

@@ -404,3 +404,24 @@ async def test_cors_cho_phep_delete():
     async with client_for(DeletingRuntime()) as c:
         r = await c.options(f"/api/threads/{uuid.uuid4()}", headers=hdr)
     assert r.status_code == 200 and "DELETE" in r.headers["access-control-allow-methods"]
+
+
+async def test_x_forwarded_for_nhieu_dong_header_khong_ne_duoc_gioi_han():
+    """Review dot 3: proxy co the THEM mot dong header moi thay vi noi vao dong client gui. Doc moi dong (khong chi
+    dong dau, do client viet) roi moi lay phan tu thu N tu phai."""
+    q = {"message": "Điểm IT1 2025?"}
+    async with client_for(FakeRuntime(), clock=Clock(), rate_limit_per_min=2, trusted_proxy_hops=1) as c:
+        codes = []
+        for i in range(3):
+            hdrs = [("X-Forwarded-For", f"9.9.9.{i}"), ("X-Forwarded-For", "203.0.113.7")]
+            codes.append((await c.post("/api/chat", json=q, headers=httpx.Headers(hdrs))).status_code)
+    assert codes == [200, 200, 429]
+
+
+async def test_xoa_co_gioi_han_rieng_khong_bi_chan_vi_vua_hoi_nhieu():
+    """Review dot 3: hoi gan het 20 cau/phut roi don lich su (xoa nhieu hoi thoai) khong duoc bi 429."""
+    rt, q = DeletingRuntime(), {"message": "Điểm IT1 2025?"}
+    async with client_for(rt, clock=Clock(), rate_limit_per_min=2, delete_rate_limit_per_min=3) as c:
+        chats = [(await c.post("/api/chat", json=q)).status_code for _ in range(2)]
+        deletes = [(await c.delete(f"/api/threads/{uuid.uuid4()}")).status_code for _ in range(4)]
+    assert chats == [200, 200] and deletes == [204, 204, 204, 429]

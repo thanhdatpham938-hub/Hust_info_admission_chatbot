@@ -72,6 +72,7 @@ def create_app(runtime_factory: RuntimeFactory, settings: Settings | None = None
     """`clock`: test truyen dong ho gia de kiem cua so 60 s. `budget`: test truyen tran ngay co dong ho gia."""
     s = settings or get_settings()
     limiter = RateLimiter(s.rate_limit_per_min, clock)
+    delete_limiter = RateLimiter(s.delete_rate_limit_per_min, clock)
     locks = ThreadLocks(s.turn_timeout_s + 10, clock)
     budget = budget or DailyBudget(s.daily_cost_cap_usd, s.daily_turn_cap)
 
@@ -111,11 +112,13 @@ def create_app(runtime_factory: RuntimeFactory, settings: Settings | None = None
             return error(503, "DAILY_LIMIT", "Hệ thống đã hết lượt trả lời hôm nay.", DAILY_LIMIT_ANSWER)
         return too_fast(request) or busy(tid)
 
-    def too_fast(request: Request) -> JSONResponse | None:
+    def too_fast(request: Request, lim: RateLimiter = limiter, what: str = "câu") -> JSONResponse | None:
         peer = request.client.host if request.client else "?"
-        wait = limiter.hit(client_ip(peer, request.headers.get("x-forwarded-for"), s.trusted_proxy_hops))
+        # Moi dong X-Forwarded-For (proxy co the THEM dong moi thay vi noi): .get() chi tra dong dau = client viet
+        xff = ",".join(request.headers.getlist("x-forwarded-for")) or None
+        wait = lim.hit(client_ip(peer, xff, s.trusted_proxy_hops))
         if wait is not None:
-            return error(429, "RATE_LIMITED", f"Bạn gửi quá {s.rate_limit_per_min} câu mỗi phút, thử lại sau {wait} giây.",
+            return error(429, "RATE_LIMITED", f"Bạn gửi quá {lim.per_min} {what} mỗi phút, thử lại sau {wait} giây.",
                          headers={"Retry-After": str(wait)})
         return None
 
@@ -183,7 +186,7 @@ def create_app(runtime_factory: RuntimeFactory, settings: Settings | None = None
         ton tai). Dang tra loi -> 409: luot do se ghi checkpoint lai ngay sau khi xoa. Tinh vao gioi han tan suat, KHONG
         tinh vao tran ngay (xoa khong ton tien; het tran van phai xoa duoc)."""
         tid = str(thread_id)
-        if (no := too_fast(request) or busy(tid)) is not None:
+        if (no := too_fast(request, delete_limiter, "lần xoá") or busy(tid)) is not None:
             return no
         try:
             await request.app.state.runtime.delete_thread(tid)
