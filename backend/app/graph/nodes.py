@@ -22,6 +22,7 @@ from app.graph.context_rules import (
     register_unclear,
     update_context,
 )
+from app.graph.crisis import is_crisis, with_support
 from app.graph.dispatch import TOOL_TIMEOUT_S, run_calls
 from app.graph.events import emit
 from app.graph.guardrails.check import finalize, text_only, verify
@@ -337,6 +338,14 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
     async def save_context(s: ChatState) -> dict:
         ctx, t = _ctx(s), s["turn"]
         outcome = t.get("outcome", "refused")
+        # Cau khung hoang (PLAN Dot 3 buoc C): moi nhanh deu qua day -> mot cho ghep khoi ho tro. Lich su luu cau tra
+        # loi THAT (khoi ho tro dung dau se chiem het ~500 ky tu duoc giu, Router luot sau mat ngu canh)
+        crisis, remembered = {}, t.get("answer", "")
+        if is_crisis(t["question"]):
+            shown = with_support(remembered, outcome, t.get("language") or "vi")
+            crisis = {"turn": {**t, "answer": shown, "crisis": True}}
+            if outcome not in ("answered", "clarify"):
+                remembered = shown
         if outcome == "answered":
             new = update_context(ctx, "answered", t.get("calls") or [], t.get("results") or [],
                                  intent=t.get("intent_final"))
@@ -345,7 +354,8 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
         else:
             new = update_context(ctx, outcome)            # refused / cancel / released
         new["last_language"] = t.get("language") or ctx.get("last_language", "vi")
-        return {"context": new, "messages": append_message(s.get("messages") or [], "assistant", t.get("answer", ""))}
+        return {**crisis, "context": new,
+                "messages": append_message(s.get("messages") or [], "assistant", remembered)}
 
     return {"start_turn": start_turn, "pick_choice": pick_node, "router": router_node, "merge": merge_node,
             "run_tools": run_tools, "check_status": check_status, "clarification": clarification,

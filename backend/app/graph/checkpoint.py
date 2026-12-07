@@ -44,3 +44,17 @@ async def ping(saver: AsyncPostgresSaver) -> None:
     """Cho /api/health: nem loi neu khong ket noi duoc."""
     async with saver.conn.connection() as con:
         await con.execute("SELECT 1")
+
+
+async def purge_threads(saver: AsyncPostgresSaver, days: int) -> int:
+    """B08 (PLAN Dot 3 buoc D; anh chot 30 ngay): xoa hoi thoai co checkpoint MOI NHAT cu hon `days` ngay. Tra so
+    hoi thoai da xoa. Bang checkpoint cua thu vien khong co cot thoi gian -> doc `checkpoint->>'ts'`; xoa bang
+    adelete_thread cua thu vien (du 3 bang checkpoints / checkpoint_blobs / checkpoint_writes)."""
+    async with saver.conn.connection() as con:
+        cur = await con.execute(
+            "SELECT thread_id FROM checkpoints GROUP BY thread_id "
+            "HAVING max((checkpoint->>'ts')::timestamptz) < now() - make_interval(days => %s)", (days,))
+        stale = [r["thread_id"] for r in await cur.fetchall()]
+    for tid in stale:
+        await saver.adelete_thread(tid)
+    return len(stale)

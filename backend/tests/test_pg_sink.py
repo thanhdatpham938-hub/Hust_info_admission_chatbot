@@ -61,6 +61,28 @@ async def test_don_ban_ghi_qua_han_giu_ban_moi():
         await sink.close()
 
 
+async def test_tong_chi_phi_va_so_luot_tu_moc_cho_tran_ngay():
+    """PLAN Dot 3 buoc B: mo lai server giua ngay doc so da tieu. Bang co the co log that -> so theo do chenh."""
+    from datetime import UTC, datetime, timedelta
+    since = datetime.now(UTC) - timedelta(hours=1)
+    a, b, old = (f"test-{uuid.uuid4()}" for _ in range(3))
+    sink = await open_log_sink()
+    try:
+        before = await sink.totals_since(since)
+        await sink.write(row(a))
+        await sink.write({**row(b), "cost_usd": None})                  # model chua co gia: van tinh mot luot
+        await sink.write(row(old))
+        async with sink.pool.connection() as con:
+            await con.execute("UPDATE app.turn_logs SET created_at = now() - interval '2 hours' WHERE thread_id = %s",
+                              (old,))
+        spent, turns = await sink.totals_since(since)
+        assert spent - before[0] == pytest.approx(0.0012) and turns - before[1] == 2
+    finally:
+        for t in (a, b, old):
+            await cleanup(sink, t)
+        await sink.close()
+
+
 # ---------------------------------------------------------------- mo sink an toan (khong can DB cho 2 ca dau)
 @pytest.mark.parametrize("enabled,url,want", [
     (False, None, "off"),
@@ -100,3 +122,54 @@ async def test_dau_cuoi_run_turn_ghi_mot_dong_da_che():
     finally:
         await cleanup(sink, tid)
         await sink.close()
+
+
+async def test_xoa_log_cua_mot_hoi_thoai_giu_so_tien_cho_tran_ngay():
+    """B08 (anh chot Q5): xoa hoi thoai thi xoa NOI DUNG log (cau hoi, cau tra loi, vet, ma hoi thoai); log hoi thoai
+    khac giu nguyen. Review dot 3: GIU dong so tien / so luot — xoa han dong thi khoi dong lai server, tran ngay doc
+    totals_since thieu -> ne duoc tran bang cach xoa hoi thoai."""
+    from datetime import UTC, datetime, timedelta
+    since = datetime.now(UTC) - timedelta(hours=1)
+    gone, kept = f"test-{uuid.uuid4()}", f"test-{uuid.uuid4()}"
+    sink = await open_log_sink()
+    marker = f"bi mat {uuid.uuid4()}"
+    try:
+        await sink.write(row(gone, question=marker))
+        await sink.write(row(gone, question=marker))
+        await sink.write(row(kept))
+        before = await sink.totals_since(since)
+        assert await sink.delete_thread(gone) == 2
+        assert await fetch(sink, gone) == [] and len(await fetch(sink, kept)) == 1
+        async with sink.pool.connection() as con:
+            cur = await con.execute("SELECT count(*) AS n FROM app.turn_logs WHERE question = %s OR trace::text LIKE %s",
+                                    (marker, f"%{marker}%"))
+            assert (await cur.fetchone())["n"] == 0                       # noi dung da mat
+        assert await sink.totals_since(since) == before                    # so tien / so luot con nguyen
+    finally:
+        await cleanup(sink, kept)
+        async with sink.pool.connection() as con:                          # dong da xoa noi dung cua test
+            await con.execute("DELETE FROM app.turn_logs WHERE thread_id = '' AND prompt_version = 'abc123' "
+                              "AND created_at > now() - interval '1 hour'")
+        await sink.close()
+
+
+async def test_runtime_xoa_hoi_thoai_xoa_ca_checkpoint_lan_log():
+    """B08 dau cuoi tren Postgres that: Runtime.delete_thread (API goi) xoa checkpoint (langgraph) + log (app)."""
+    from contextlib import AsyncExitStack
+
+    from app.graph.checkpoint import close_checkpointer, open_checkpointer
+    from app.runtime import Runtime
+    from langgraph.checkpoint.base import empty_checkpoint
+    tid = str(uuid.uuid4())
+    saver, sink = await open_checkpointer(), await open_log_sink()
+    try:
+        await saver.aput({"configurable": {"thread_id": tid, "checkpoint_ns": ""}}, empty_checkpoint(), {}, {})
+        await sink.write(row(tid))
+        rt = Runtime(graph=None, saver=saver, qdrant=None, stack=AsyncExitStack(), sink=sink)
+        await rt.delete_thread(tid)
+        assert await saver.aget_tuple({"configurable": {"thread_id": tid}}) is None
+        assert await fetch(sink, tid) == []
+    finally:
+        await cleanup(sink, tid)
+        await sink.close()
+        await close_checkpointer(saver)

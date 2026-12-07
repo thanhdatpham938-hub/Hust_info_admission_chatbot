@@ -39,7 +39,7 @@ export function HistorySidebar({ groups, activeId, open, onClose, onNew, onOpen,
       </button>
       <div className="flex flex-col gap-0.5 px-3">
         <h2 className="m-0 text-base font-extrabold">Lịch sử trò chuyện</h2>
-        <span className="text-xs text-muted">Chỉ lưu trên trình duyệt này.</span>
+        <span className="text-xs text-muted">Lưu trên trình duyệt này; xoá ở đây là xoá cả trên máy chủ.</span>
       </div>
       {groups.length === 0 && <p className="m-0 px-3 text-sm text-muted">Chưa có cuộc trò chuyện nào.</p>}
       {groups.map((g) => (

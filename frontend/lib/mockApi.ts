@@ -158,6 +158,7 @@ const sleep = (ms: number, signal?: AbortSignal | null) =>
 
 export function createMockFetch({ delayMs = 350 }: { delayMs?: number } = {}): typeof fetch {
   return (async (_url: string | URL | Request, init?: RequestInit) => {
+    if (init?.method === "DELETE") return new Response(null, { status: 204 }); // B08: xoá hội thoại luôn thành công
     const req = JSON.parse(String(init?.body)) as ChatRequest;
     const signal = init?.signal;
     await sleep(delayMs / 2, signal);

@@ -33,10 +33,20 @@ class Settings(BaseSettings):
     # API (PLAN - API (v1) muc 7). Origin la chuoi trinh duyet gui nen dung "localhost" duoc; nhieu origin cach dau phay
     cors_origins: str = "http://localhost:3000"
     rate_limit_per_min: int = 20          # plan Tuan 4 Q7: dem trong bo nho theo IP
+    # So tang proxy cua minh truoc server (B09, PLAN Dot 3 buoc A). 0 = chay may: IP ket noi, bo qua X-Forwarded-For.
+    # Deploy sau 1 proxy (Render/Railway) thi dat 1 — dat khi chon noi deploy (dot 6)
+    trusted_proxy_hops: int = 0
+    # Xoa hoi thoai (B08) dem RIENG: don lich su sau khi vua hoi nhieu khong bi 429 (review dot 3)
+    delete_rate_limit_per_min: int = 60
+    # Tran ca he thong moi ngay, gio VN (PLAN Dot 3 buoc B; anh chot 2026-12-07). Qua tran -> 503 DAILY_LIMIT
+    daily_cost_cap_usd: float = 2.0
+    daily_turn_cap: int = 3000
     turn_timeout_s: float = 60            # PLAN - API Q7: chan ca luot (Router + tool + Synthesizer viet lai)
     # Log tung luot vao Postgres app.turn_logs (PLAN - Dot 2 buoc E; anh chot bat mac dinh, giu 30 ngay)
     turn_log_enabled: bool = True
     turn_log_retention_days: int = 30
+    # Hoi thoai (checkpoint schema langgraph) khong dung qua N ngay thi tu xoa (B08, PLAN Dot 3 buoc D; anh chot 30)
+    thread_retention_days: int = 30
 
 
 # Gia USD / 1M token: (vao, vao da cache, ra). Model khong co o day -> chi phi None, van ghi token (PLAN Dot 2 buoc D).

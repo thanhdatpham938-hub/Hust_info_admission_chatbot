@@ -3,7 +3,7 @@
 // Mọi thứ phụ thuộc trình duyệt (crypto.randomUUID, localStorage, Date.now) chạy trong effect/handler, không lúc
 // render: Next 16 bật cacheComponents sẽ báo lỗi build nếu gọi chúng khi prerender.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { streamChat } from "@/lib/api";
+import { deleteThread, streamChat } from "@/lib/api";
 import { activeChoicesId, chatReducer, emptyChat } from "@/lib/chat";
 import { API_MODE, API_URL, type ApiMode } from "@/lib/config";
 import { createHistory, groupByDate, type Conversation } from "@/lib/history";
@@ -34,6 +34,7 @@ export function ChatApp({ mode = API_MODE, fetchImpl: given, baseUrl = API_URL }
   const [waitUntil, setWaitUntil] = useState(0);
   const [clock, setClock] = useState(0);
   const [server, setServer] = useState<ServerState>({ state: "checking" });
+  const [notice, setNotice] = useState(""); // báo nhỏ dưới ô nhập (vd. xoá ở máy chủ không được)
   const history = useRef<History | null>(null);
   const ctrl = useRef<AbortController | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -92,6 +93,7 @@ export function ChatApp({ mode = API_MODE, fetchImpl: given, baseUrl = API_URL }
       const c = new AbortController();
       ctrl.current = c;
       stick.current = true; // vừa gửi: cuộn xuống câu mới
+      setNotice("");
       dispatch({ type: "send", userId: crypto.randomUUID(), botId: crypto.randomUUID(), text, choice });
       const req = { thread_id: chat.threadId, message: text, choice };
       for await (const ev of streamChat(req, { baseUrl, fetch: fetchImpl, signal: c.signal })) {
@@ -122,13 +124,20 @@ export function ChatApp({ mode = API_MODE, fetchImpl: given, baseUrl = API_URL }
     [],
   );
 
+  // B08: hỏi xác nhận; xoá ở máy trước (mất mạng vẫn xoá được), rồi xoá ở máy chủ (checkpoint + log).
+  // Máy chủ lỗi: chỉ báo, máy chủ tự dọn hội thoại không dùng sau 30 ngày.
   const remove = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      if (!window.confirm("Xoá cuộc trò chuyện này? Không khôi phục được.")) return;
       history.current?.remove(id);
       setConvs(history.current?.list() ?? []);
       if (id === chat.threadId) openConversation(null);
+      setNotice("");
+      if (!(await deleteThread(id, { baseUrl, fetch: fetchImpl }))) {
+        setNotice("Chưa xoá được trên máy chủ; dữ liệu sẽ tự xoá sau 30 ngày.");
+      }
     },
-    [chat.threadId, openConversation],
+    [chat.threadId, openConversation, baseUrl, fetchImpl],
   );
 
   const pick = useCallback((c: Choice) => ask(`${c.code} – ${c.name}`, c.code), [ask]);
@@ -168,6 +177,7 @@ export function ChatApp({ mode = API_MODE, fetchImpl: given, baseUrl = API_URL }
           <div className={`flex flex-col gap-2 pt-2.5 pb-3 ${pad}`}>
             {chatting && <QuickChips onAsk={(q) => ask(q)} disabled={blocked} />}
             <Composer busy={chat.busy} waitSeconds={waitSeconds} onSend={(q) => ask(q)} onStop={stop} />
+            {notice && <span role="status" className="text-center text-xs text-brand-dark">{notice}</span>}
             <span className="text-center text-xs text-muted">Bản dùng thử. Hãy đối chiếu với thông báo chính thức của nhà trường.</span>
           </div>
         </main>

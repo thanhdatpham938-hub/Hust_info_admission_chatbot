@@ -39,6 +39,7 @@ def summarize(rows: list[dict], tz=None) -> dict:
         "cancelled": sum(1 for r in rows if r.get("cancelled")),
         "rewrites": sum(1 for r in rows if (r.get("rewrites") or 0) >= 1),
         "templates": sum(1 for r in rows if r.get("used_template")),
+        "crisis": sum(1 for r in rows if r.get("crisis")),       # PLAN Dot 3 buoc C: co khoi ho tro
         "ttft_p50": percentile(ttft, 50), "ttft_p95": percentile(ttft, 95),
         "total_p50": percentile(total, 50), "total_p95": percentile(total, 95),
         "cost_by_day": {d: round(c, 6) for d, c in sorted(cost.items())},
@@ -71,7 +72,8 @@ async def fetch(days: int) -> list[dict]:
     try:
         async with sink.pool.connection() as con:
             cur = await con.execute("SELECT id, created_at, question, answer, intent, fallback_reason, error_code, "
-                                    "used_template, rewrites, cancelled, ttft_ms, total_ms, cost_usd "
+                                    "used_template, rewrites, cancelled, ttft_ms, total_ms, cost_usd, "
+                                    "coalesce((trace->>'crisis')::boolean, false) AS crisis "
                                     "FROM app.turn_logs WHERE created_at >= now() - make_interval(days => %s) "
                                     "ORDER BY created_at", (days,))
             return await cur.fetchall()
@@ -85,7 +87,7 @@ def print_summary(s: dict, days: int) -> None:
         return
     pct = lambda k: f"{s[k]} ({100 * s[k] / s['n']:.0f}%)"
     print(f"Lỗi: {pct('errors')} · bị huỷ: {pct('cancelled')} · viết lại: {pct('rewrites')} · "
-          f"bản dựng từ dữ liệu: {pct('templates')}")
+          f"bản dựng từ dữ liệu: {pct('templates')} · có khối hỗ trợ khủng hoảng: {pct('crisis')}")
     print(f"TTFT P50 {s['ttft_p50']} ms · P95 {s['ttft_p95']} ms · cả lượt P50 {s['total_p50']} ms · "
           f"P95 {s['total_p95']} ms")
     print("Theo kết quả: " + ", ".join(f"{k} {v}" for k, v in s["by_reason"].most_common()))

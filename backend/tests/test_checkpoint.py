@@ -40,3 +40,36 @@ async def test_tat_bat_lai_van_nho_cau_dang_cho_chon():
     finally:
         await saver.adelete_thread(tid)
         await close_checkpointer(saver)
+
+
+# ================================================================ B08 don hoi thoai khong dung (PLAN - Dot 3 buoc D)
+async def _put(saver, tid: str, days_ago: int) -> None:
+    """Mot checkpoint gia co thoi diem `days_ago` ngay truoc (bang checkpoint khong co cot thoi gian: dung `ts`)."""
+    from datetime import UTC, datetime, timedelta
+
+    from langgraph.checkpoint.base import empty_checkpoint
+    cp = empty_checkpoint()
+    cp["ts"] = (datetime.now(UTC) - timedelta(days=days_ago)).isoformat()
+    await saver.aput({"configurable": {"thread_id": tid, "checkpoint_ns": ""}}, cp, {}, {})
+
+
+async def _has(saver, tid: str) -> bool:
+    return await saver.aget_tuple({"configurable": {"thread_id": tid}}) is not None
+
+
+async def test_don_hoi_thoai_lau_khong_dung_giu_hoi_thoai_moi():
+    from app.graph.checkpoint import purge_threads
+    saver = await open_checkpointer()
+    old, mixed, new = (f"test-{uuid.uuid4()}" for _ in range(3))
+    try:
+        await _put(saver, old, 40)
+        await _put(saver, mixed, 40)
+        await _put(saver, mixed, 2)            # hoi thoai cu nhung moi hoi tiep -> tinh theo checkpoint MOI NHAT
+        await _put(saver, new, 1)
+        n = await purge_threads(saver, 30)
+        assert n >= 1
+        assert not await _has(saver, old) and await _has(saver, mixed) and await _has(saver, new)
+    finally:
+        for t in (old, mixed, new):
+            await saver.adelete_thread(t)
+        await close_checkpointer(saver)
