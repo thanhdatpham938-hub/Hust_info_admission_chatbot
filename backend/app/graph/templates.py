@@ -128,6 +128,31 @@ TEMPLATES: dict[str, dict[str, str]] = {
               "name or year."},
 }
 TEMPLATES["internal_error"] = TEMPLATES["database_error"]   # nguoi dung chi can biet "su co, thu lai"
+# Cau khung hoang (PLAN Dot 3 buoc C; anh duyet loi + so lien he 2026-12-07). Code ghep, LLM KHONG viet. Khong dua
+# tong dai 111 (danh cho tre em). Gio truc Ngay Mai cac nguon lech nhau -> chi tro toi trang cua ho.
+# So 024 6290 6566 lay tu fanpage Phong Tu van Tam ly DHBK (anh chon); doi so thi sua O DAY va test_crisis.HOTLINES.
+TEMPLATES["crisis"] = {
+    "vi": "Mình rất tiếc khi bạn đang phải trải qua cảm giác này. Bạn không cần một mình chịu đựng, hãy nói chuyện "
+          "với một người có thể giúp bạn ngay:\n"
+          "- **Nếu bạn đang gặp nguy hiểm: gọi ngay 115.**\n"
+          "- Đường dây nóng Ngày Mai (hỗ trợ tâm lý, miễn phí): **096 306 1414**. Giờ trực xem ở "
+          "duongdaynongngaymai.vn.\n"
+          "- Phòng Tư vấn Tâm lý ĐHBK Hà Nội: phòng 101-C1, **024 6290 6566**, email ssu@hust.edu.vn "
+          "(miễn phí, giữ bí mật cho sinh viên).\n\n"
+          "Bạn cũng có thể nhắn cho một người thân hoặc bạn bè mà bạn tin tưởng ngay lúc này.",
+    "en": "I'm really sorry you're going through this. You don't have to face it alone. Please reach out to someone "
+          "who can help right now:\n"
+          "- **If you are in immediate danger, call 115.**\n"
+          "- Ngay Mai hotline (free emotional support, Vietnamese): **096 306 1414**. Hours at "
+          "duongdaynongngaymai.vn.\n"
+          "- HUST Student Counseling Office: room 101-C1, **024 6290 6566**, email ssu@hust.edu.vn.\n\n"
+          "You can also reach out to a friend or family member you trust right now."}
+# Qua tran chi phi ngay (PLAN Dot 3 buoc B): API tra kem loi 503, chua biet ngon ngu -> render "other"
+TEMPLATES["daily_limit"] = {
+    "vi": "Xin lỗi, hôm nay hệ thống đã hết lượt trả lời. Bạn quay lại sau 0 giờ nhé. "
+          f"Thông tin chính thức xem tại {OFFICIAL_URL}.",
+    "en": "Sorry, the assistant has reached today's limit. Please come back after midnight (Vietnam time). "
+          f"Official information: {OFFICIAL_URL}."}
 
 KIND = {"program": ("ngành", "programs"), "program_group": ("ngành", "programs"),
         "faculty": ("Trường/Khoa", "schools/faculties"), "cohort": ("khoá", "cohorts"),

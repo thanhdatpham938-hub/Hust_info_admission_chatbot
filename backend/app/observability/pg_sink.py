@@ -59,6 +59,15 @@ class PgLogSink:
                                     (days,))
             return cur.rowcount
 
+    async def totals_since(self, since) -> tuple[float, int]:
+        """(tong USD, so luot) tu moc `since` (datetime co mui gio) — tran ngay doc lai khi mo server (PLAN Dot 3 B).
+        Luot chi phi NULL (model chua co gia) van tinh vao so luot."""
+        async with self.pool.connection() as con:
+            cur = await con.execute(f"SELECT coalesce(sum(cost_usd), 0) AS spent, count(*) AS turns "
+                                    f"FROM {SCHEMA}.turn_logs WHERE created_at >= %s", (since,))
+            r = await cur.fetchone()
+            return float(r["spent"]), int(r["turns"])
+
     async def ping(self) -> None:
         async with self.pool.connection() as con:
             await con.execute(f"SELECT 1 FROM {SCHEMA}.turn_logs LIMIT 1")

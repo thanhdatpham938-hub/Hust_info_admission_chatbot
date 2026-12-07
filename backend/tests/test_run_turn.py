@@ -211,3 +211,49 @@ async def test_tao_ban_ghi_loi_khi_dong_trang_khong_nem_them_loi(monkeypatch):
         if e["event"] == "token":
             break
     await agen.aclose()                                     # khong duoc nem KeyError ra ngoai
+
+
+# ================================================================ tran chi phi ngay (PLAN - Dot 3 buoc B)
+class PayingRouter(FakeRouter):
+    """Router gia goi mot client OpenAI gia DA BOC metered: 100 token vao (80 cache), 10 ra."""
+
+    async def __call__(self, question, ctx, history, today):
+        from app.core.usage import metered
+        from test_usage import client
+        await metered(client()).chat.completions.parse(model="gpt-4o-mini")
+        return await super().__call__(question, ctx, history, today)
+
+
+def paying_graph(script):
+    return build_graph(GraphDeps(route=PayingRouter(script), tools=Tools().table(), program_group=GROUPS,
+                                 synthesize=fake_synth))
+
+
+async def test_moi_luot_bao_chi_phi_mot_lan_cho_tran_ngay():
+    costs = []
+    g = paying_graph({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])])})
+    events = [e async for e in run_turn(g, str(uuid.uuid4()), "Điểm IT1 2025?", None, on_cost=costs.append)]
+    assert names(events)[-1] == "final"
+    # gpt-4o-mini: (20 x 0,15 + 80 x 0,075 + 10 x 0,60) / 1e6 = 15e-6 USD
+    assert costs == [pytest.approx(15e-6)]
+
+
+async def test_luot_bi_huy_sau_khi_goi_llm_van_bao_chi_phi_dung_mot_lan():
+    costs = []
+    g = build_graph(GraphDeps(route=PayingRouter(QUY_CHE), tools=Tools().table(), program_group=GROUPS,
+                              synthesize=StreamingSynth("Nội dung quy chế dài [{id}].")))
+    agen = run_turn(g, str(uuid.uuid4()), "Điều kiện cảnh báo học tập?", None, on_cost=costs.append)
+    async for e in agen:
+        if e["event"] == "token":
+            break
+    await agen.aclose()
+    assert costs == [pytest.approx(15e-6)]
+
+
+async def test_bao_chi_phi_loi_van_co_final():
+    def broken(_):
+        raise RuntimeError("dem hong")
+
+    g = paying_graph({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])])})
+    events = [e async for e in run_turn(g, str(uuid.uuid4()), "Điểm IT1 2025?", None, on_cost=broken)]
+    assert names(events)[-1] == "final"

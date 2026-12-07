@@ -94,6 +94,13 @@ class Runtime:
                 stack.push_async_callback(_stop, purge)
             return cls(graph, saver, qdrant, stack.pop_all(), sink, sink_state)   # chuyen quyen dong cho Runtime.close
 
+    async def spent_since(self, since) -> tuple[float, int]:
+        """(USD, so luot) tu `since` cho tran ngay khi mo server (PLAN Dot 3 buoc B). Log tat -> (0, 0): tran ngay
+        bat dau tu 0 sau moi lan khoi dong lai (ghi o .env.example)."""
+        if self.sink is None:
+            return 0.0, 0
+        return await self.sink.totals_since(since)
+
     async def health(self) -> dict:
         """Tung phan "ok" / "error"; khong goi OpenAI (Q8)."""
         out, version = {}, None

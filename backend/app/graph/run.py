@@ -14,10 +14,10 @@ Su kien: {"event": ten, "data": dict}
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Protocol
 
-from app.core.usage import usage_scope
+from app.core.usage import cost_usd, usage_scope
 from app.observability.turn_log import build_log_row, prompt_version
 
 log = logging.getLogger(__name__)
@@ -79,14 +79,26 @@ async def flush_pending(timeout: float = 5.0) -> None:
         await asyncio.wait(set(_pending), timeout=timeout)
 
 
+def _report_cost(on_cost: Callable[[float | None], None], usage: list) -> None:
+    """Bao chi phi luot cho tran ngay (PLAN Dot 3 buoc B). Loi o day chi canh bao, khong lam hong cau tra loi."""
+    try:
+        on_cost(cost_usd(usage))
+    except Exception as e:                       # noqa: BLE001
+        log.warning("Bao chi phi luot loi: %s", e)
+
+
 async def run_turn(graph, thread_id: str, question: str, choice: str | None = None,
-                   sink: Sink | None = None) -> AsyncIterator[dict]:
+                   sink: Sink | None = None,
+                   on_cost: Callable[[float | None], None] | None = None) -> AsyncIterator[dict]:
     """durability="exit": chi ghi checkpoint khi graph ket thuc (mac dinh ghi sau MOI buoc, ~9 lan/luot o A8). Luot bi
     huy (het gio, dong trang) khong ghi gi. Luot LOI van ghi state luc loi: cau hoi treo do start_turn bo o luot sau.
 
     sink (PLAN - Dot 2 buoc D): moi luot MOT ban ghi (build_log_row: da che, co token / chi phi / moc thoi gian), ghi O
     NEN — loi hay cham khong anh huong cau tra loi. Ban ghi tao TRUOC khi phat `final` (nguoi dung dong trang ngay sau
-    van con); luot khong toi `final` (dong trang, loi) ghi o finally, danh dau bi huy (anh chot Q2 2026-12-04)."""
+    van con); luot khong toi `final` (dong trang, loi) ghi o finally, danh dau bi huy (anh chot Q2 2026-12-04).
+
+    on_cost (PLAN - Dot 3 buoc B): goi DUNG MOT LAN moi luot voi chi phi USD (None = model chua co gia), ca luot loi /
+    bi huy — da goi OpenAI la da tieu tien. Goi TRUOC `final` khi luot xong, de luot ke tiep thay so moi."""
     state, logged, failed, t0 = None, False, None, time.perf_counter()
     marks: dict[str, float] = {"start": 0.0}
     with usage_scope() as usage:
@@ -104,6 +116,9 @@ async def run_turn(graph, thread_id: str, question: str, choice: str | None = No
                 else:
                     state = chunk
             marks["final"] = time.perf_counter() - t0
+            if on_cost is not None:
+                _report_cost(on_cost, list(usage))
+                on_cost = None                   # da bao: finally khong bao lan hai
             if sink is not None:
                 _log_in_background(sink, state or {}, marks, list(usage), thread_id)
                 logged = True
@@ -112,6 +127,8 @@ async def run_turn(graph, thread_id: str, question: str, choice: str | None = No
             failed = "INTERNAL_ERROR"            # loi trong graph: ghi la LOI, khong phai nguoi dung bo di (review)
             raise
         finally:
+            if on_cost is not None:              # luot khong toi `final` (loi, dong trang, het gio)
+                _report_cost(on_cost, list(usage))
             if sink is not None and not logged:
                 # Khong toi `final`: dong trang / het gio (GeneratorExit tu with_deadline) -> bi huy; loi -> error_code
                 marks.pop("final", None)

@@ -45,7 +45,9 @@ export interface ChatRequest {
 export type Step = "routing" | "searching" | "writing" | "checking";
 
 /** Mã lỗi ngoài graph (ErrorBody.error_code) + NETWORK_ERROR do frontend tự đặt khi không gọi được máy chủ. */
-export type ErrorCode = "INVALID_REQUEST" | "THREAD_BUSY" | "RATE_LIMITED" | "INTERNAL_ERROR" | "NETWORK_ERROR";
+/** DAILY_LIMIT: hết trần chi phí ngày của cả hệ thống (503, có `answer`); không có nút Thử lại. */
+export type ErrorCode =
+  | "INVALID_REQUEST" | "THREAD_BUSY" | "RATE_LIMITED" | "DAILY_LIMIT" | "INTERNAL_ERROR" | "NETWORK_ERROR";
 
 export interface ErrorData {
   error_code: ErrorCode;

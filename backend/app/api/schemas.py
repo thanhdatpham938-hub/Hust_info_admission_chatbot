@@ -58,6 +58,6 @@ class ChatResponse(BaseModel):
 
 
 class ErrorBody(BaseModel):
-    error_code: str            # INVALID_REQUEST | THREAD_BUSY | RATE_LIMITED | INTERNAL_ERROR
+    error_code: str            # INVALID_REQUEST | THREAD_BUSY | RATE_LIMITED | DAILY_LIMIT | INTERNAL_ERROR
     message: str
     answer: str | None = None  # INTERNAL_ERROR: cau xin loi song ngu de frontend hien thang

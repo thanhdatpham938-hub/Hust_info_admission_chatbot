@@ -61,6 +61,28 @@ async def test_don_ban_ghi_qua_han_giu_ban_moi():
         await sink.close()
 
 
+async def test_tong_chi_phi_va_so_luot_tu_moc_cho_tran_ngay():
+    """PLAN Dot 3 buoc B: mo lai server giua ngay doc so da tieu. Bang co the co log that -> so theo do chenh."""
+    from datetime import UTC, datetime, timedelta
+    since = datetime.now(UTC) - timedelta(hours=1)
+    a, b, old = (f"test-{uuid.uuid4()}" for _ in range(3))
+    sink = await open_log_sink()
+    try:
+        before = await sink.totals_since(since)
+        await sink.write(row(a))
+        await sink.write({**row(b), "cost_usd": None})                  # model chua co gia: van tinh mot luot
+        await sink.write(row(old))
+        async with sink.pool.connection() as con:
+            await con.execute("UPDATE app.turn_logs SET created_at = now() - interval '2 hours' WHERE thread_id = %s",
+                              (old,))
+        spent, turns = await sink.totals_since(since)
+        assert spent - before[0] == pytest.approx(0.0012) and turns - before[1] == 2
+    finally:
+        for t in (a, b, old):
+            await cleanup(sink, t)
+        await sink.close()
+
+
 # ---------------------------------------------------------------- mo sink an toan (khong can DB cho 2 ca dau)
 @pytest.mark.parametrize("enabled,url,want", [
     (False, None, "off"),
