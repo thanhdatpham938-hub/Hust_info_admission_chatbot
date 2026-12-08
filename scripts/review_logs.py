@@ -40,6 +40,10 @@ def summarize(rows: list[dict], tz=None) -> dict:
         "rewrites": sum(1 for r in rows if (r.get("rewrites") or 0) >= 1),
         "templates": sum(1 for r in rows if r.get("used_template")),
         "crisis": sum(1 for r in rows if r.get("crisis")),       # PLAN Dot 3 buoc C: co khoi ho tro
+        # 👍👎 (PLAN Dot 4 buoc C): noi bang app.feedback theo turn_id
+        "thumbs_up": sum(1 for r in rows if r.get("rating") == "up"),
+        "thumbs_down": sum(1 for r in rows if r.get("rating") == "down"),
+        "down_reasons": Counter(r.get("reason") or "không chọn" for r in rows if r.get("rating") == "down"),
         "ttft_p50": percentile(ttft, 50), "ttft_p95": percentile(ttft, 95),
         "total_p50": percentile(total, 50), "total_p95": percentile(total, 95),
         "cost_by_day": {d: round(c, 6) for d, c in sorted(cost.items())},
@@ -48,7 +52,15 @@ def summarize(rows: list[dict], tz=None) -> dict:
 
 def pick_cases(rows: list[dict]) -> list[dict]:
     return [r for r in rows if r.get("error_code") or r.get("cancelled") or (r.get("rewrites") or 0) >= 1
-            or r.get("used_template") or r.get("fallback_reason") in WORTH_REASONS]
+            or r.get("used_template") or r.get("fallback_reason") in WORTH_REASONS
+            or r.get("rating") == "down"]                       # nguoi dung bam 👎: ca dang dua vao bo do nhat
+
+
+def _down(r: dict) -> str | None:
+    """"👎 ly_do: gop y" (gop y da che khi luu)."""
+    if r.get("rating") != "down":
+        return None
+    return f"👎 {r.get('reason') or 'không chọn'}" + (f": {r['comment']}" if r.get("comment") else "")
 
 
 def to_case_rows(rows: list[dict], day: str) -> list[dict]:
@@ -57,7 +69,8 @@ def to_case_rows(rows: list[dict], day: str) -> list[dict]:
         why = [x for x in (r.get("fallback_reason"), r.get("error_code"),
                            "bị huỷ" if r.get("cancelled") else None,
                            f"viết lại {r['rewrites']}" if (r.get("rewrites") or 0) >= 1 else None,
-                           "bản dựng từ dữ liệu" if r.get("used_template") else None) if x]
+                           "bản dựng từ dữ liệu" if r.get("used_template") else None,
+                           _down(r)) if x]
         out.append({c: "" for c in CASE_COLUMNS} | {
             # Ma theo id dong log (review 2026-12-04): xuat hai lan trong ngay khong trung ma
             "id": f"L{day.replace('-', '')}-{r['id'] if r.get('id') is not None else f'{i:02d}'}",
@@ -71,11 +84,13 @@ async def fetch(days: int) -> list[dict]:
     sink = await open_log_sink()
     try:
         async with sink.pool.connection() as con:
-            cur = await con.execute("SELECT id, created_at, question, answer, intent, fallback_reason, error_code, "
-                                    "used_template, rewrites, cancelled, ttft_ms, total_ms, cost_usd, "
-                                    "coalesce((trace->>'crisis')::boolean, false) AS crisis "
-                                    "FROM app.turn_logs WHERE created_at >= now() - make_interval(days => %s) "
-                                    "ORDER BY created_at", (days,))
+            cur = await con.execute("SELECT t.id, t.created_at, t.question, t.answer, t.intent, t.fallback_reason, "
+                                    "t.error_code, t.used_template, t.rewrites, t.cancelled, t.ttft_ms, t.total_ms, "
+                                    "t.cost_usd, coalesce((t.trace->>'crisis')::boolean, false) AS crisis, "
+                                    "f.rating, f.reason, f.comment "
+                                    "FROM app.turn_logs t LEFT JOIN app.feedback f ON f.turn_id = t.turn_id "
+                                    "WHERE t.created_at >= now() - make_interval(days => %s) "
+                                    "ORDER BY t.created_at", (days,))
             return await cur.fetchall()
     finally:
         await sink.close()
@@ -91,6 +106,8 @@ def print_summary(s: dict, days: int) -> None:
     print(f"TTFT P50 {s['ttft_p50']} ms · P95 {s['ttft_p95']} ms · cả lượt P50 {s['total_p50']} ms · "
           f"P95 {s['total_p95']} ms")
     print("Theo kết quả: " + ", ".join(f"{k} {v}" for k, v in s["by_reason"].most_common()))
+    reasons = ", ".join(f"{k} {v}" for k, v in s["down_reasons"].most_common())
+    print(f"Góp ý: 👍 {s['thumbs_up']} · 👎 {s['thumbs_down']}" + (f" ({reasons})" if reasons else ""))
     print("Chi phí theo ngày (USD): " + ", ".join(f"{d} {c:.4f}" for d, c in s["cost_by_day"].items()))
 
 
