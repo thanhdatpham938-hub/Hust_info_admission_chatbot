@@ -34,6 +34,7 @@ class Pending(TypedDict):
     candidates: list[dict]     # {"code", "name"}
     retries: int               # so lan LIEN TIEP Router xep `unclear` (4.3c)
     intent: NotRequired[str]   # intent cua cau hoi goc: duong tat pick_choice khong goi Router van biet intent
+    topic: NotRequired[str | None]   # topic Router cua cau goc: B10 chon don vi lien he o luot chon (review dot 4)
 
 
 class ConvContext(TypedDict, total=False):
@@ -70,6 +71,9 @@ class Turn(TypedDict, total=False):
     verify_issues: list[str]
     drafts: list[str]          # moi ban nhap Synthesizer, ke ca ban bi verify loai (PLAN Sua loi P0, buoc 0: ghi vet)
     trace_id: str | None
+    crisis: bool               # cau khung hoang: save_context ghep khoi ho tro (PLAN Dot 3 buoc C)
+    suggestions: list[str]     # cau goi y theo ngu canh, save_context dat (PLAN Dot 4 buoc B)
+    topic: str | None          # topic cau goc khi di duong tat pick_choice (khong co `router`)
 
 
 class ChatState(TypedDict):

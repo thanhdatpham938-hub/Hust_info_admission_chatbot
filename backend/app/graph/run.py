@@ -14,6 +14,7 @@ Su kien: {"event": ten, "data": dict}
 import asyncio
 import logging
 import time
+import uuid
 from collections.abc import AsyncIterator, Callable
 from typing import Protocol
 
@@ -29,6 +30,7 @@ def response_of(state: dict) -> dict:
     t = state["turn"]
     return {"answer": t.get("answer", ""), "citations": t.get("citations") or [],
             "clarification": t.get("clarification"),
+            "suggestions": t.get("suggestions") or [],           # cau goi y (PLAN Dot 4 buoc B)
             "metadata": {"intent": t.get("intent_final"), "language": t.get("language"),
                          "error_code": t.get("error_code"), "fallback_reason": t.get("fallback_reason"),
                          "used_template": bool(t.get("used_template")), "rewrites": t.get("retry", 0)}}
@@ -58,11 +60,11 @@ async def _safe_write(sink: Sink, row: dict) -> None:
 
 
 def _log_in_background(sink: Sink, state: dict, marks: dict, usage: list, thread_id: str,
-                       error_code: str | None = None) -> None:
+                       error_code: str | None = None, turn_id: str | None = None) -> None:
     """Tao ban ghi + ghi o nen. MOI loi (ca luc tao ban ghi) chi canh bao: log hong khong duoc lam mat cau tra loi
     da xong, cung khong duoc thay CancelledError / GeneratorExit dang lan ra (review 2026-12-04)."""
     try:
-        row = build_log_row(state, marks, usage, thread_id, prompt_version())
+        row = {**build_log_row(state, marks, usage, thread_id, prompt_version()), "turn_id": turn_id}
         if error_code and not row.get("error_code"):
             row = {**row, "error_code": error_code, "cancelled": False}
         task = asyncio.create_task(_safe_write(sink, row))
@@ -100,6 +102,9 @@ async def run_turn(graph, thread_id: str, question: str, choice: str | None = No
     on_cost (PLAN - Dot 3 buoc B): goi DUNG MOT LAN moi luot voi chi phi USD (None = model chua co gia), ca luot loi /
     bi huy — da goi OpenAI la da tieu tien. Goi TRUOC `final` khi luot xong, de luot ke tiep thay so moi."""
     state, logged, failed, t0 = None, False, None, time.perf_counter()
+    # Ma luot cho 👍👎 (PLAN Dot 4 buoc C): UUID (khong doan duoc, co truoc khi log ghi xong o nen). CHI khi co log:
+    # log tat -> None -> frontend an nut 👍👎 (anh chot Q2 = b 2026-12-08)
+    turn_id = str(uuid.uuid4()) if sink is not None else None
     marks: dict[str, float] = {"start": 0.0}
     with usage_scope() as usage:
         try:
@@ -120,9 +125,9 @@ async def run_turn(graph, thread_id: str, question: str, choice: str | None = No
                 _report_cost(on_cost, list(usage))
                 on_cost = None                   # da bao: finally khong bao lan hai
             if sink is not None:
-                _log_in_background(sink, state or {}, marks, list(usage), thread_id)
+                _log_in_background(sink, state or {}, marks, list(usage), thread_id, turn_id=turn_id)
                 logged = True
-            yield {"event": "final", "data": response_of(state)}
+            yield {"event": "final", "data": {**response_of(state), "turn_id": turn_id}}
         except Exception:
             failed = "INTERNAL_ERROR"            # loi trong graph: ghi la LOI, khong phai nguoi dung bo di (review)
             raise
@@ -133,4 +138,4 @@ async def run_turn(graph, thread_id: str, question: str, choice: str | None = No
                 # Khong toi `final`: dong trang / het gio (GeneratorExit tu with_deadline) -> bi huy; loi -> error_code
                 marks.pop("final", None)
                 partial = state or {"turn": {"question": question}}
-                _log_in_background(sink, partial, marks, list(usage), thread_id, failed)
+                _log_in_background(sink, partial, marks, list(usage), thread_id, failed, turn_id)

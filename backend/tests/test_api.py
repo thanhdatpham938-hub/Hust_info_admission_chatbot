@@ -425,3 +425,84 @@ async def test_xoa_co_gioi_han_rieng_khong_bi_chan_vi_vua_hoi_nhieu():
         chats = [(await c.post("/api/chat", json=q)).status_code for _ in range(2)]
         deletes = [(await c.delete(f"/api/threads/{uuid.uuid4()}")).status_code for _ in range(4)]
     assert chats == [200, 200] and deletes == [204, 204, 204, 429]
+
+
+# ================================================================ 👍👎 + gop y (PLAN Dot 4 buoc C)
+class FeedbackSink:
+    def __init__(self, fail=False):
+        self.rows, self.feedback, self.fail = [], [], fail
+
+    async def write(self, row):
+        self.rows.append(row)
+
+    async def write_feedback(self, **fb):
+        if self.fail:
+            raise RuntimeError("db hong")
+        self.feedback.append(fb)
+
+
+def logged_runtime(fail=False):
+    rt = FakeRuntime()
+    rt.sink = FeedbackSink(fail)
+    return rt
+
+
+def fb(**kw):
+    return {"thread_id": str(uuid.uuid4()), "turn_id": str(uuid.uuid4()), "rating": "down", **kw}
+
+
+async def test_ca_hai_endpoint_tra_ma_luot_khi_log_bat():
+    async with client_for(logged_runtime()) as c:
+        r = await c.post("/api/chat", json={"thread_id": str(uuid.uuid4()), "message": "Điểm IT1 2025?"})
+        s = await c.post("/api/chat/stream", json={"thread_id": str(uuid.uuid4()), "message": "Điểm IT1 2025?"})
+    final = dict(sse(s.text))["final"]
+    assert uuid.UUID(r.json()["turn_id"]) and uuid.UUID(final["turn_id"])
+
+
+async def test_log_tat_ma_luot_null():
+    async with client_for(FakeRuntime()) as c:
+        r = await c.post("/api/chat", json={"thread_id": str(uuid.uuid4()), "message": "Điểm IT1 2025?"})
+    assert r.json()["turn_id"] is None
+
+
+async def test_gop_y_luu_qua_sink_tra_204():
+    rt, body = logged_runtime(), fb(reason="sai_thong_tin", comment="Điểm IT1 sai")
+    async with client_for(rt) as c:
+        r = await c.post("/api/feedback", json=body)
+    assert r.status_code == 204
+    assert rt.sink.feedback == [{"thread_id": body["thread_id"], "turn_id": body["turn_id"], "rating": "down",
+                                 "reason": "sai_thong_tin", "comment": "Điểm IT1 sai"}]
+
+
+@pytest.mark.parametrize("bad", [
+    {"rating": "meh"}, {"reason": "ly_do_la"}, {"comment": "x" * 501}, {"turn_id": "khong-phai-uuid"},
+])
+async def test_gop_y_sai_khuon_tra_422(bad):
+    rt = logged_runtime()
+    async with client_for(rt) as c:
+        r = await c.post("/api/feedback", json=fb(**bad))
+    assert r.status_code == 422 and r.json()["error_code"] == "INVALID_REQUEST" and rt.sink.feedback == []
+
+
+async def test_log_tat_gop_y_tra_503_feedback_off():
+    async with client_for(FakeRuntime()) as c:
+        r = await c.post("/api/feedback", json=fb())
+    assert r.status_code == 503 and r.json()["error_code"] == "FEEDBACK_OFF"
+
+
+async def test_gop_y_loi_db_tra_500():
+    async with client_for(logged_runtime(fail=True)) as c:
+        r = await c.post("/api/feedback", json=fb())
+    assert r.status_code == 500 and r.json()["error_code"] == "INTERNAL_ERROR"
+
+
+async def test_gop_y_co_gioi_han_rieng():
+    async with client_for(logged_runtime(), feedback_rate_limit_per_min=2, rate_limit_per_min=1) as c:
+        codes = [(await c.post("/api/feedback", json=fb())).status_code for _ in range(3)]
+    assert codes == [204, 204, 429]
+
+
+async def test_het_tran_ngay_van_gop_y_duoc():
+    async with client_for(logged_runtime(), daily_turn_cap=0) as c:
+        r = await c.post("/api/feedback", json=fb(rating="up"))
+    assert r.status_code == 204

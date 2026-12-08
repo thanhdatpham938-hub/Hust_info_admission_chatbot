@@ -99,7 +99,7 @@ class Runtime:
             if sink is not None:
                 stack.push_async_callback(sink.close)
                 stack.push_async_callback(flush_pending)          # chay TRUOC sink.close (LIFO): khong mat luot cuoi
-                purge = asyncio.create_task(_purge_daily("ban ghi log", lambda: sink.purge(s.turn_log_retention_days)))
+                purge = asyncio.create_task(_purge_daily("ban ghi log va gop y", lambda: sink.purge(s.turn_log_retention_days)))
                 stack.push_async_callback(_stop, purge)
             return cls(graph, saver, qdrant, stack.pop_all(), sink, sink_state)   # chuyen quyen dong cho Runtime.close
 

@@ -228,6 +228,22 @@ async def test_do_tin_cay_thap(env):
     assert r["metadata"]["fallback_reason"] == "low_confidence" and "ts.hust.edu.vn" in r["answer"]
 
 
+async def test_b10_hoc_vu_khong_du_tin_cay_chi_toi_ban_dao_tao(env):
+    q = "Bảo lưu thì có giữ chỗ ký túc xá không?"           # tool gia: "ký túc xá" -> LOW_RETRIEVAL_CONFIDENCE
+    g, _, _, tid = env({q: ro(intent="REGULATION_QUERY", topic="hoc_vu", calls=[T7("bảo lưu ký túc xá")])})
+    r = await chat(g, tid, q)
+    assert r["metadata"]["fallback_reason"] == "low_confidence"
+    assert "dt@hust.edu.vn" in r["answer"] and "ts.hust.edu.vn" not in r["answer"]
+
+
+async def test_b10_doi_song_chi_toi_ban_ctsv_kem_so_dien_thoai(env):
+    q = "Ký túc xá bao nhiêu chỗ?"
+    g, _, _, tid = env({q: ro(intent="REGULATION_QUERY", topic="doi_song", calls=[T7("ký túc xá bao nhiêu chỗ")])})
+    r = await chat(g, tid, q)
+    assert "ctsv@hust.edu.vn" in r["answer"] and "024 3869 3108" in r["answer"]
+    assert "ts.hust.edu.vn" not in r["answer"]
+
+
 async def test_khong_co_du_lieu_noi_ro_co_gi(env):
     g, _, _, tid = env({"Điểm IT1 năm 2020?": ro(calls=[T1(["IT1"], [2020])])})
     r = await chat(g, tid, "Điểm IT1 năm 2020?")
@@ -456,6 +472,16 @@ async def test_m5_chon_bang_thu_tu_dac_diem_nut_bam(env, text, choice, want):
     await chat(g, tid, ASK)
     await chat(g, tid, text, choice=choice)
     assert tools.last("admission_scores")["programs"] == [want] and len(router.seen) == 1
+
+
+async def test_review_b10_bam_the_chon_van_chi_dung_don_vi_theo_chu_de_cau_goc(env):
+    """Duong tat pick_choice khong goi Router -> mang topic cua cau goc qua pending (review dot 4)."""
+    q = "Điểm Kỹ thuật Ô tô 2020 và ký túc xá thế nào?"
+    g, router, _, tid = env({q: ro(topic="doi_song", calls=[T1(["kỹ thuật ô tô"], [2020]), T7("ký túc xá ô tô")])})
+    await chat(g, tid, q)
+    r = await chat(g, tid, "TE1")
+    assert len(router.seen) == 1 and r["metadata"]["fallback_reason"] == "not_found"
+    assert "ctsv@hust.edu.vn" in r["answer"] and "ts.hust.edu.vn" not in r["answer"]
 
 
 async def test_m15_giu_ket_qua_da_co(env):

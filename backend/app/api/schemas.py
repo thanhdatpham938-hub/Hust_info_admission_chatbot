@@ -4,6 +4,7 @@ Bot tu choi / hoi lai / loi DB-LLM van la HTTP 200: loi nam o metadata.error_cod
 ly theo PRD 24). Ma HTTP khac 200 chi cho loi NGOAI graph (body sai, qua tan suat, thread dang ban, loi he thong).
 """
 
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -54,10 +55,27 @@ class ChatResponse(BaseModel):
     answer: str
     citations: list[Citation]
     clarification: Clarification | None
+    # Cau goi y theo ngu canh (PLAN - Dot 4 Trai nghiem buoc B): code chon, toi da 3; [] khi khong goi y
+    suggestions: list[str] = []
     metadata: Metadata
+    # Ma luot cho 👍👎 (PLAN Dot 4 buoc C): UUID; None khi log tat -> frontend an nut (anh chot Q2 = b)
+    turn_id: str | None = None
+
+
+MAX_COMMENT_CHARS = 500
+# Ly do khi bam 👎 (anh duyet Q3 dot 4): sai thong tin / khong dung y cau hoi / thieu thong tin / khac
+FeedbackReason = Literal["sai_thong_tin", "khong_dung_y", "thieu_thong_tin", "khac"]
+
+
+class FeedbackRequest(BaseModel):
+    thread_id: UUID
+    turn_id: UUID
+    rating: Literal["up", "down"]
+    reason: FeedbackReason | None = None
+    comment: str | None = Field(default=None, max_length=MAX_COMMENT_CHARS)
 
 
 class ErrorBody(BaseModel):
-    error_code: str            # INVALID_REQUEST | THREAD_BUSY | RATE_LIMITED | DAILY_LIMIT | INTERNAL_ERROR
+    error_code: str            # INVALID_REQUEST | THREAD_BUSY | RATE_LIMITED | DAILY_LIMIT | FEEDBACK_OFF | INTERNAL_ERROR
     message: str
     answer: str | None = None  # INTERNAL_ERROR: cau xin loi song ngu de frontend hien thang

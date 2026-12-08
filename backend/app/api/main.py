@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from app.api.budget import DailyBudget
 from app.api.limits import RateLimiter, ThreadLocks, client_ip
-from app.api.schemas import ChatRequest, ChatResponse, ErrorBody
+from app.api.schemas import ChatRequest, ChatResponse, ErrorBody, FeedbackRequest
 from app.core.config import Settings, get_settings
 from app.graph import templates as T
 from app.graph.run import run_turn
@@ -73,6 +73,7 @@ def create_app(runtime_factory: RuntimeFactory, settings: Settings | None = None
     s = settings or get_settings()
     limiter = RateLimiter(s.rate_limit_per_min, clock)
     delete_limiter = RateLimiter(s.delete_rate_limit_per_min, clock)
+    feedback_limiter = RateLimiter(s.feedback_rate_limit_per_min, clock)
     locks = ThreadLocks(s.turn_timeout_s + 10, clock)
     budget = budget or DailyBudget(s.daily_cost_cap_usd, s.daily_turn_cap)
 
@@ -195,6 +196,24 @@ def create_app(runtime_factory: RuntimeFactory, settings: Settings | None = None
             return internal_error()
         finally:
             locks.release(tid)
+        return Response(status_code=204)
+
+    @app.post("/api/feedback", status_code=204)
+    async def feedback(req: FeedbackRequest, request: Request):
+        """👍👎 + gop y (PLAN Dot 4 buoc C). Gioi han tan suat RIENG, KHONG tinh tran ngay (khong goi OpenAI). Khong kiem
+        turn_id co trong log: ban ghi log ghi o nen, co the chua xong; UUID khong doan duoc + gioi han do dai/tan suat.
+        Log tat (khong co sink) -> 503 FEEDBACK_OFF: frontend da an nut khi turn_id null (anh chot Q2 = b)."""
+        if (no := too_fast(request, feedback_limiter, "góp ý")) is not None:
+            return no
+        sink = getattr(request.app.state.runtime, "sink", None)
+        if sink is None:
+            return error(503, "FEEDBACK_OFF", "Máy chủ đang tắt ghi log nên chưa nhận góp ý.")
+        try:
+            await sink.write_feedback(thread_id=str(req.thread_id), turn_id=str(req.turn_id), rating=req.rating,
+                                      reason=req.reason, comment=req.comment)
+        except Exception:
+            log.exception("Ghi gop y loi (thread %s)", str(req.thread_id)[:8])
+            return internal_error()
         return Response(status_code=204)
 
     @app.get("/api/health")
