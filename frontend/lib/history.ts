@@ -56,6 +56,11 @@ function settled(messages: Message[]): Message[] {
   return out;
 }
 
+/** Chuỗi so sánh tin nhắn bỏ phần góp ý 👍👎. */
+function withoutFeedback(messages: Message[]): string {
+  return JSON.stringify(messages.map((m) => (m.role === "bot" ? { ...m, feedback: undefined } : m)));
+}
+
 export function createHistory(storage: Storage, now: () => number = Date.now) {
   // localStorage có thể bị tắt (ẩn danh), đầy, hoặc chứa dữ liệu hỏng: chat vẫn chạy, chỉ không lưu lịch sử
   const read = (): Conversation[] => {
@@ -86,7 +91,8 @@ export function createHistory(storage: Storage, now: () => number = Date.now) {
       const old = all.find((c) => c.id === id);
       // Không có gì mới (chỉ mở xem hội thoại cũ): giữ nguyên thời gian, không đẩy lên đầu danh sách
       if (old && JSON.stringify(old.messages) === JSON.stringify(kept)) return;
-      const t = now();
+      // Chỉ thêm 👍👎 vào tin cũ (review đợt 4): lưu góp ý nhưng giữ thời gian, không đẩy hội thoại lên "Hôm nay"
+      const t = old && withoutFeedback(old.messages) === withoutFeedback(kept) ? old.updatedAt : now();
       const conv: Conversation = { id, title: old?.title ?? titleOf(kept), createdAt: old?.createdAt ?? t, updatedAt: t, messages: kept };
       const rest = all.filter((c) => c.id !== id).sort((a, b) => b.updatedAt - a.updatedAt);
       write([conv, ...rest].slice(0, MAX_CONVERSATIONS));

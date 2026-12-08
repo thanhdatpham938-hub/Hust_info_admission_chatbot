@@ -23,6 +23,8 @@ const scoresAnswer = (code: string, name: string, rows: [string, string, string]
     `\n\nNguồn:\n[1] Bài công bố điểm chuẩn 2025 (ts.hust.edu.vn) — ${TS_2025}`,
   citations: [{ n: 1, title: "Bài công bố điểm chuẩn 2025 (ts.hust.edu.vn)", url: TS_2025, location: null }],
   clarification: null,
+  // Câu gợi ý như backend (app/graph/followups.py): sau điểm chuẩn gợi ý học phí, tổ hợp, chỉ tiêu
+  suggestions: [`Học phí ngành ${code}?`, `Tổ hợp môn xét tuyển ngành ${code}?`, `Chỉ tiêu ngành ${code}?`],
   metadata: meta({}),
 });
 
@@ -89,6 +91,7 @@ const TUITION: ChatResponse = {
     `Nguồn:\n[1] Trang giới thiệu ngành trên ts.hust.edu.vn, mục Thông tin nhanh (IT1) — ${IT1_PAGE}`,
   citations: [{ n: 1, title: "Trang giới thiệu ngành trên ts.hust.edu.vn, mục Thông tin nhanh (IT1)", url: IT1_PAGE, location: null }],
   clarification: null,
+  suggestions: ["Điểm chuẩn ngành IT1?", "Tổ hợp môn xét tuyển ngành IT1?"],
   metadata: meta({}),
 };
 
@@ -124,7 +127,8 @@ const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u
 function script(req: ChatRequest): Frame[] {
   const q = fold(req.message);
   const status = (...steps: Step[]): Frame[] => steps.map((step) => ["status", { step }]);
-  const final = (r: ChatResponse): Frame => ["final", { ...r, thread_id: req.thread_id }];
+  // Mã lượt như backend khi bật log: để chế độ mock cũng hiện nút 👍👎
+  const final = (r: ChatResponse): Frame => ["final", { ...r, thread_id: req.thread_id, turn_id: crypto.randomUUID() }];
 
   if (req.choice && SCORES[req.choice]) return [...status("searching", "writing", "checking"), final(SCORES[req.choice])];
   if (q.startsWith("/loi")) return [...status("routing"), ["error", {
@@ -159,6 +163,7 @@ const sleep = (ms: number, signal?: AbortSignal | null) =>
 export function createMockFetch({ delayMs = 350 }: { delayMs?: number } = {}): typeof fetch {
   return (async (_url: string | URL | Request, init?: RequestInit) => {
     if (init?.method === "DELETE") return new Response(null, { status: 204 }); // B08: xoá hội thoại luôn thành công
+    if (String(_url).endsWith("/api/feedback")) return new Response(null, { status: 204 }); // 👍👎 luôn nhận
     const req = JSON.parse(String(init?.body)) as ChatRequest;
     const signal = init?.signal;
     await sleep(delayMs / 2, signal);

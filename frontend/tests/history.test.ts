@@ -26,6 +26,21 @@ describe("lịch sử hội thoại", () => {
     expect(createHistory(localStorage, tick).list().map((c) => c.id)).toEqual(["a", "b"]);
   });
 
+  test("review đợt 4: chỉ thêm 👍👎 vào tin cũ thì lưu góp ý nhưng KHÔNG đẩy hội thoại lên đầu", () => {
+    localStorage.clear();
+    const h = createHistory(localStorage, tick);
+    h.save("old", [user("u1", "Điểm IT1?"), bot("b1", "29,19")]);
+    h.save("new", [user("u2", "Học phí IT1?"), bot("b2", "...")]);
+    const before = h.list().find((c) => c.id === "old")!.updatedAt;
+    h.save("old", [user("u1", "Điểm IT1?"), { ...bot("b1", "29,19"), feedback: { rating: "up" } }]);
+
+    const list = h.list();
+    expect(list.map((c) => c.id)).toEqual(["new", "old"]);
+    const old = list.find((c) => c.id === "old")!;
+    expect(old.updatedAt).toBe(before);
+    expect((old.messages[1] as BotMessage).feedback).toEqual({ rating: "up" });
+  });
+
   test("giữ tối đa 50 hội thoại, bỏ cái cũ nhất", () => {
     const h = createHistory(localStorage, tick);
     for (let i = 0; i < 52; i++) h.save(`c${i}`, [user("u", `câu ${i}`), bot("b", "trả lời")]);

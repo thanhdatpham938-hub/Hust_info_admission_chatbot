@@ -1,5 +1,5 @@
 // Luật đổi state của một cuộc trò chuyện (PLAN - Frontend 3.2, seam S2). Hàm thuần: không gọi mạng, không sinh mã.
-import type { Citation, Clarification, ErrorData, Metadata, Step, StreamEvent } from "./types";
+import type { Citation, Clarification, ErrorData, Feedback, Metadata, Step, StreamEvent } from "./types";
 
 export interface UserMessage {
   id: string;
@@ -19,6 +19,9 @@ export interface BotMessage {
   metadata: Metadata | null;
   error: ErrorData | null;
   stopped: boolean; // người dùng bấm Dừng trước khi có final
+  suggestions?: string[]; // câu gợi ý theo ngữ cảnh; tin cũ trong lịch sử không có
+  turnId?: string | null; // mã lượt cho 👍👎; không có (log tắt, tin cũ) → không hiện nút
+  feedback?: Feedback; // góp ý đã gửi được; lưu cùng lịch sử nên mở lại vẫn thấy đã chọn
 }
 
 export type Message = UserMessage | BotMessage;
@@ -33,7 +36,8 @@ export type ChatAction =
   | { type: "send"; userId: string; botId: string; text: string; choice?: string | null }
   | { type: "stream"; event: StreamEvent }
   | { type: "abort" }
-  | { type: "load"; threadId: string; messages: Message[] };
+  | { type: "load"; threadId: string; messages: Message[] }
+  | { type: "feedback"; botId: string; feedback: Feedback };
 
 export const emptyChat = (threadId: string): ChatState => ({ threadId, messages: [], busy: false });
 
@@ -56,6 +60,11 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     }
     case "load":
       return { threadId: action.threadId, messages: action.messages, busy: false };
+    case "feedback": // theo id: tin cũ (không phải tin cuối) vẫn góp ý được
+      return {
+        ...state,
+        messages: state.messages.map((m) => (m.role === "bot" && m.id === action.botId ? { ...m, feedback: action.feedback } : m)),
+      };
   }
 }
 
@@ -88,6 +97,7 @@ function onEvent(state: ChatState, e: StreamEvent): ChatState {
       return patchBot(state, () => ({
         text: e.data.answer, pending: false, step: null,
         citations: e.data.citations, clarification: e.data.clarification, metadata: e.data.metadata,
+        suggestions: e.data.suggestions ?? [], turnId: e.data.turn_id ?? null,
       }));
     case "error": // lỗi ngoài graph: backend gửi câu xin lỗi trong answer; lỗi HTTP chỉ có message
       return patchBot(state, () => ({

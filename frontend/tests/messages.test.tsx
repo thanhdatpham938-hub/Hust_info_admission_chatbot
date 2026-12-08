@@ -118,3 +118,102 @@ describe("nút sao chép", () => {
     }
   });
 });
+
+describe("câu gợi ý theo ngữ cảnh (PLAN Đợt 4 bước B)", () => {
+  const SUG = ["Học phí ngành IT1?", "Chỉ tiêu ngành IT1?"];
+  const show = (messages: Message[], busy = false, onAsk = vi.fn()) =>
+    render(
+      <MessageList messages={messages} activeChoicesId={null} busy={busy} onPick={vi.fn()} onRetry={vi.fn()} onAsk={onAsk} />,
+    );
+
+  test("tin bot cuối: hiện thẻ, bấm thì gửi đúng câu", async () => {
+    const onAsk = vi.fn();
+    show([bot({ text: "Điểm IT1 là 29,04.", suggestions: SUG })], false, onAsk);
+    await userEvent.click(screen.getByRole("button", { name: "Học phí ngành IT1?" }));
+    expect(onAsk).toHaveBeenCalledWith("Học phí ngành IT1?");
+    expect(screen.getByRole("button", { name: "Chỉ tiêu ngành IT1?" })).toBeInTheDocument();
+  });
+
+  test("review: đang chờ hết giới hạn 429 thì thẻ bị khoá (bấm không có tác dụng thì phải thấy được)", () => {
+    render(
+      <MessageList messages={[bot({ text: "Điểm IT1 là 29,04.", suggestions: SUG })]} activeChoicesId={null}
+        busy={false} askDisabled onPick={vi.fn()} onRetry={vi.fn()} onAsk={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Học phí ngành IT1?" })).toBeDisabled();
+  });
+
+  test("tin cũ (không phải tin cuối) và lúc đang trả lời: không hiện thẻ", () => {
+    const { unmount } = show([
+      bot({ id: "b0", text: "Điểm IT1 là 29,04.", suggestions: SUG }),
+      { id: "u1", role: "user", text: "cảm ơn" },
+      bot({ id: "b1", text: "Không có gì!" }),
+    ]);
+    expect(screen.queryByRole("button", { name: "Học phí ngành IT1?" })).toBeNull();
+    unmount();
+
+    show([bot({ text: "Điểm IT1 là 29,04.", suggestions: SUG })], true);
+    expect(screen.queryByRole("button", { name: "Học phí ngành IT1?" })).toBeNull();
+  });
+});
+
+describe("👍👎 + góp ý (PLAN Đợt 4 bước C)", () => {
+  const done = (over: Partial<BotMessage> = {}) => bot({ text: "Điểm IT1 là 29,04.", turnId: "turn-1", ...over });
+  const show = (m: BotMessage, onFeedback = vi.fn(async () => true)) => {
+    render(<MessageList messages={[m]} activeChoicesId={null} busy={false} onPick={vi.fn()} onRetry={vi.fn()} onFeedback={onFeedback} />);
+    return onFeedback;
+  };
+
+  test("chỉ hiện khi có mã lượt và tin đã trả lời xong", () => {
+    const { unmount } = render(
+      <MessageList messages={[done({ turnId: null }), done({ id: "b2", pending: true }), done({ id: "b3", stopped: true })]}
+        activeChoicesId={null} busy={false} onPick={vi.fn()} onRetry={vi.fn()} onFeedback={vi.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: "Hữu ích" })).toBeNull();
+    unmount();
+    show(done());
+    expect(screen.getByRole("button", { name: "Hữu ích" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chưa tốt" })).toBeInTheDocument();
+  });
+
+  test("bấm 👍: gửi ngay, cảm ơn; không mở ô góp ý", async () => {
+    const onFeedback = show(done());
+    await userEvent.click(screen.getByRole("button", { name: "Hữu ích" }));
+    expect(onFeedback).toHaveBeenCalledWith("b1", "turn-1", { rating: "up" });
+    expect(await screen.findByText("Cảm ơn bạn đã góp ý")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  test("bấm 👎: ghi nhận ngay, mở khung lý do + ô viết thêm, Gửi kèm lý do và góp ý", async () => {
+    const onFeedback = show(done());
+    await userEvent.click(screen.getByRole("button", { name: "Chưa tốt" }));
+    expect(onFeedback).toHaveBeenLastCalledWith("b1", "turn-1", { rating: "down" });
+    await userEvent.click(screen.getByRole("button", { name: "Sai thông tin" }));
+    await userEvent.type(screen.getByRole("textbox"), "Điểm IT1 sai");
+    await userEvent.click(screen.getByRole("button", { name: "Gửi" }));
+    expect(onFeedback).toHaveBeenLastCalledWith("b1", "turn-1",
+      { rating: "down", reason: "sai_thong_tin", comment: "Điểm IT1 sai" });
+    expect(await screen.findByText("Cảm ơn bạn đã góp ý")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  test("gửi không được: báo, không cảm ơn", async () => {
+    show(done(), vi.fn(async () => false));
+    await userEvent.click(screen.getByRole("button", { name: "Hữu ích" }));
+    expect(await screen.findByText("Chưa gửi được góp ý")).toBeInTheDocument();
+    expect(screen.queryByText("Cảm ơn bạn đã góp ý")).toBeNull();
+  });
+
+  test("review: bấm 👎 lần hai không gửi lại (không xoá lý do đã gửi), chỉ mở khung điền sẵn", async () => {
+    const onFeedback = show(done({ feedback: { rating: "down", reason: "khac", comment: "thiếu năm" } }));
+    await userEvent.click(screen.getByRole("button", { name: "Chưa tốt" }));
+    expect(onFeedback).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox")).toHaveValue("thiếu năm");
+    expect(screen.getByRole("button", { name: "Khác" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("mở lại từ lịch sử: thấy lựa chọn đã gửi", () => {
+    show(done({ feedback: { rating: "down", reason: "khac" } }));
+    expect(screen.getByRole("button", { name: "Chưa tốt" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Hữu ích" })).toHaveAttribute("aria-pressed", "false");
+  });
+});
