@@ -58,3 +58,25 @@ def test_dem_luot_khung_hoang_tu_vet():
     """PLAN Dot 3 buoc C: dem so luot co khoi ho tro de xem lai (bo sot / bat nham) — khong xuat thanh ca nhap."""
     rows = [r(crisis=True), r(crisis=False), r()]          # fetch tach co crisis tu cot trace
     assert summarize(rows, tz=timezone.utc)["crisis"] == 1
+
+
+# ---------------------------------------------------------------- 👍👎 (PLAN Dot 4 buoc C)
+FB = [
+    r(question="Điểm IT1?", rating="up"),
+    r(question="Học phí IT2?", rating="down", reason="sai_thong_tin", comment="sai số [SĐT]"),
+    r(question="Chỉ tiêu ME1?", rating="down", reason="thieu_thong_tin", comment=None),
+    r(question="Điểm EE1?"),                                                      # khong gop y
+]
+
+
+def test_dem_gop_y_va_ly_do_bam_xuong():
+    s = summarize(FB, tz=timezone.utc)
+    assert (s["thumbs_up"], s["thumbs_down"]) == (1, 2)
+    assert s["down_reasons"] == {"sai_thong_tin": 1, "thieu_thong_tin": 1}
+
+
+def test_luot_bi_bam_xuong_thanh_ca_nhap_kem_ly_do_va_gop_y():
+    picked = pick_cases(FB)
+    assert [x["question"] for x in picked] == ["Học phí IT2?", "Chỉ tiêu ME1?"]
+    case = to_case_rows(picked, "2026-12-08")[0]
+    assert "👎 sai_thong_tin: sai số [SĐT]" in case["nguon_dap_an"]

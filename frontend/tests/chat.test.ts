@@ -73,6 +73,30 @@ describe("chatReducer", () => {
     expect(activeChoicesId(s)).toBeNull();
   });
 
+  test("final kèm câu gợi ý thì lưu vào tin bot; final cũ không có trường này thì là mảng rỗng", () => {
+    let s = send(emptyChat("t1"), "Điểm IT1?");
+    s = ev(s, { event: "final", data: { ...FINAL, suggestions: ["Học phí ngành IT1?"] } });
+    expect(bot(s).suggestions).toEqual(["Học phí ngành IT1?"]);
+
+    s = send(s, "abc", 2);
+    s = ev(s, { event: "final", data: FINAL });
+    expect(bot(s).suggestions).toEqual([]);
+  });
+
+  test("final lưu mã lượt; góp ý đã gửi gắn vào đúng tin theo id (kể cả tin cũ)", () => {
+    let s = send(emptyChat("t1"), "Điểm IT1?");
+    s = ev(s, { event: "final", data: { ...FINAL, turn_id: "turn-1" } });
+    s = ev(s, { event: "done", data: {} });
+    expect(bot(s).turnId).toBe("turn-1");
+    s = send(s, "abc", 2);
+    s = ev(s, { event: "final", data: FINAL });
+    expect(bot(s).turnId ?? null).toBeNull(); // log tắt: không có mã → không có nút
+
+    s = chatReducer(s, { type: "feedback", botId: "b1", feedback: { rating: "down", reason: "khac" } });
+    const first = s.messages[1];
+    expect(first.role === "bot" && first.feedback).toEqual({ rating: "down", reason: "khac" });
+  });
+
   test("load: mở hội thoại khác (hoặc hội thoại mới) thay toàn bộ state, mở ô nhập", () => {
     let s = send(emptyChat("t1"), "abc");
     const old = [{ id: "u9", role: "user" as const, text: "Học phí IT1?" }];

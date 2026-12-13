@@ -3,12 +3,12 @@
 // Mọi thứ phụ thuộc trình duyệt (crypto.randomUUID, localStorage, Date.now) chạy trong effect/handler, không lúc
 // render: Next 16 bật cacheComponents sẽ báo lỗi build nếu gọi chúng khi prerender.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { deleteThread, streamChat } from "@/lib/api";
+import { deleteThread, sendFeedback, streamChat } from "@/lib/api";
 import { activeChoicesId, chatReducer, emptyChat } from "@/lib/chat";
 import { API_MODE, API_URL, type ApiMode } from "@/lib/config";
 import { createHistory, groupByDate, type Conversation } from "@/lib/history";
 import { createMockFetch } from "@/lib/mockApi";
-import type { Choice } from "@/lib/types";
+import type { Choice, Feedback } from "@/lib/types";
 import { Composer } from "@/components/Chat/Composer";
 import { MessageList } from "@/components/Chat/Messages";
 import { QuickChips, Welcome } from "@/components/Chat/Welcome";
@@ -141,6 +141,15 @@ export function ChatApp({ mode = API_MODE, fetchImpl: given, baseUrl = API_URL }
   );
 
   const pick = useCallback((c: Choice) => ask(`${c.code} – ${c.name}`, c.code), [ask]);
+  // 👍👎 (PLAN Đợt 4 bước C): gửi được mới lưu vào tin (và lịch sử) — không báo "đã gửi" khi máy chủ chưa nhận
+  const feedback = useCallback(
+    async (botId: string, turnId: string, fb: Feedback) => {
+      const ok = await sendFeedback({ thread_id: chat.threadId, turn_id: turnId, ...fb }, { baseUrl, fetch: fetchImpl });
+      if (ok) dispatch({ type: "feedback", botId, feedback: fb });
+      return ok;
+    },
+    [chat.threadId, baseUrl, fetchImpl],
+  );
   const groups = useMemo(() => groupByDate(convs, clock), [convs, clock]);
   const chatting = chat.messages.length > 0;
   const blocked = chat.busy || waitSeconds > 0;
@@ -169,6 +178,9 @@ export function ChatApp({ mode = API_MODE, fetchImpl: given, baseUrl = API_URL }
                 busy={chat.busy}
                 onPick={pick}
                 onRetry={(q, c) => ask(q, c)}
+                onAsk={(q) => ask(q)}
+                askDisabled={blocked}
+                onFeedback={feedback}
               />
             ) : (
               <Welcome onAsk={(q) => ask(q)} disabled={blocked} />

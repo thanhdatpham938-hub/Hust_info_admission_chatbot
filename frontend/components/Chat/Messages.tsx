@@ -2,7 +2,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BotMessage, Message } from "@/lib/chat";
-import type { Choice, Step } from "@/lib/types";
+import type { Choice, Feedback, FeedbackReason, Step } from "@/lib/types";
 import { Markdown } from "@/components/Citation/Markdown";
 import { ChoiceCards } from "@/components/ClarificationPrompt/ChoiceCards";
 
@@ -89,15 +89,92 @@ function copyable(m: BotMessage): boolean {
   return !m.pending && !m.stopped && !m.error && !m.metadata?.error_code && !!m.text && !m.clarification?.choices.length;
 }
 
+type SendFeedback = (botId: string, turnId: string, fb: Feedback) => Promise<boolean>;
+
+// Lý do khi bấm 👎 (anh duyệt Q3 đợt 4); mã khớp FeedbackReason ở backend
+const REASONS: [FeedbackReason, string][] = [
+  ["sai_thong_tin", "Sai thông tin"], ["khong_dung_y", "Không đúng ý câu hỏi"],
+  ["thieu_thong_tin", "Thiếu thông tin"], ["khac", "Khác"],
+];
+const MAX_COMMENT = 500; // khớp MAX_COMMENT_CHARS ở backend
+
+const thumb = (down: boolean) => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={down ? "rotate-180" : ""}>
+    <path d="M7 10v11H4V10h3zM7 10l4-8a2 2 0 0 1 2 2v4h5.5a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 17.1 21H7" />
+  </svg>
+);
+
+/** 👍👎 + góp ý (PLAN Đợt 4 bước C). 👍 gửi ngay. 👎 ghi nhận ngay rồi mở khung lý do + ô viết thêm (không bắt buộc);
+ *  "Gửi" ghi đè cùng lượt (backend upsert theo turn_id). Lựa chọn đã gửi lưu ở tin (m.feedback) nên mở lại vẫn thấy. */
+function FeedbackBar({ m, turnId, onFeedback }: { m: BotMessage; turnId: string; onFeedback: SendFeedback }) {
+  const [rating, setRating] = useState(m.feedback?.rating);
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<FeedbackReason | undefined>(m.feedback?.reason);
+  const [comment, setComment] = useState(m.feedback?.comment ?? "");
+  const [status, setStatus] = useState<"idle" | "sent" | "error">("idle");
+
+  async function send(fb: Feedback) {
+    const ok = await onFeedback(m.id, turnId, fb);
+    setStatus(ok ? "sent" : "error");
+    if (ok) setRating(fb.rating);
+    return ok;
+  }
+
+  async function down() {
+    setStatus("idle");
+    // Đã 👎 rồi (review đợt 4): chỉ mở lại khung, KHÔNG gửi {rating:"down"} trống — sẽ xoá lý do / góp ý đã gửi
+    if (rating === "down") return setOpen(true);
+    if (await send({ rating: "down" })) setOpen(true);
+  }
+
+  async function submit() {
+    const text = comment.trim();
+    if (await send({ rating: "down", ...(reason && { reason }), ...(text && { comment: text }) })) setOpen(false);
+  }
+
+  const btn = "flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-full px-2 text-muted hover:bg-white hover:text-brand-dark aria-pressed:text-brand";
+  return (
+    <>
+      <button type="button" aria-label="Hữu ích" aria-pressed={rating === "up"} className={btn}
+        onClick={() => { setOpen(false); void send({ rating: "up" }); }}>{thumb(false)}</button>
+      <button type="button" aria-label="Chưa tốt" aria-pressed={rating === "down"} className={btn}
+        onClick={() => void down()}>{thumb(true)}</button>
+      {status === "sent" && !open && <span role="status" className="text-[13px] text-muted">Cảm ơn bạn đã góp ý</span>}
+      {status === "error" && <span role="status" className="text-[13px] text-brand-dark">Chưa gửi được góp ý</span>}
+      {open && (
+        <div className="flex basis-full flex-col gap-2 rounded-xl bg-white p-3">
+          <span className="text-[13px] font-semibold">Câu trả lời chưa tốt ở đâu?</span>
+          <div className="flex flex-wrap gap-1.5">
+            {REASONS.map(([code, label]) => (
+              <button key={code} type="button" aria-pressed={reason === code} onClick={() => setReason(code)}
+                className="min-h-9 cursor-pointer rounded-full border-[1.5px] border-edge px-3 text-[13px] font-medium aria-pressed:border-brand aria-pressed:text-brand-dark">
+                {label}
+              </button>
+            ))}
+          </div>
+          <textarea value={comment} maxLength={MAX_COMMENT} rows={2} onChange={(e) => setComment(e.target.value)}
+            aria-label="Góp ý thêm (không bắt buộc)" placeholder="Góp ý thêm (không bắt buộc)"
+            className="resize-none rounded-lg border-[1.5px] border-edge p-2 text-[14px]" />
+          <button type="button" onClick={() => void submit()}
+            className="min-h-9 cursor-pointer self-end rounded-full bg-brand px-4 text-sm font-semibold text-white">
+            Gửi
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 interface BotProps {
   m: BotMessage;
   choicesActive: boolean;
   canRetry: boolean;
   onPick: (c: Choice) => void;
   onRetry: () => void;
+  onFeedback?: SendFeedback;
 }
 
-function BotBubble({ m, choicesActive, canRetry, onPick, onRetry }: BotProps) {
+function BotBubble({ m, choicesActive, canRetry, onPick, onRetry, onFeedback }: BotProps) {
   const failed = !!m.error;
   return (
     <div className="flex items-start gap-2">
@@ -118,7 +195,12 @@ function BotBubble({ m, choicesActive, canRetry, onPick, onRetry }: BotProps) {
         {m.clarification && m.clarification.choices.length > 0 && (
           <ChoiceCards clarification={m.clarification} active={choicesActive} onPick={onPick} />
         )}
-        {copyable(m) && <CopyButton text={m.text} />}
+        {copyable(m) && (
+          <div className="flex flex-wrap items-center gap-1">
+            <CopyButton text={m.text} />
+            {m.turnId && onFeedback && <FeedbackBar m={m} turnId={m.turnId} onFeedback={onFeedback} />}
+          </div>
+        )}
         {retryable(m) && canRetry && (
           <button
             type="button"
@@ -139,9 +221,33 @@ interface ListProps {
   busy: boolean;
   onPick: (c: Choice) => void;
   onRetry: (question: string, choice: string | null) => void;
+  onAsk?: (question: string) => void; // bấm thẻ câu gợi ý: gửi luôn (anh chốt Q5 đợt 4)
+  askDisabled?: boolean; // đang chờ hết giới hạn 429: khoá thẻ gợi ý (như thẻ ở màn chào)
+  onFeedback?: SendFeedback; // 👍👎; không truyền → không hiện nút
 }
 
-export function MessageList({ messages, activeChoicesId, busy, onPick, onRetry }: ListProps) {
+/** Câu gợi ý theo ngữ cảnh (PLAN Đợt 4 bước B): backend chọn, chỉ hiện dưới tin bot cuối khi không đang trả lời. */
+function FollowUps({ questions, onAsk, disabled }: { questions: string[]; onAsk: (q: string) => void; disabled: boolean }) {
+  return (
+    <div className="flex flex-wrap gap-2 pl-11">
+      {questions.map((q) => (
+        <button
+          key={q}
+          type="button"
+          disabled={disabled}
+          onClick={() => onAsk(q)}
+          className="min-h-11 cursor-pointer rounded-full border-[1.5px] border-edge bg-white px-4 text-left text-sm font-semibold text-brand-dark shadow-chip transition enabled:hover:border-brand disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {q}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function MessageList({ messages, activeChoicesId, busy, onPick, onRetry, onAsk, askDisabled = false, onFeedback }: ListProps) {
+  const last = messages.at(-1);
+  const followUps = !busy && onAsk && last?.role === "bot" ? (last.suggestions ?? []) : [];
   return (
     <>
       {messages.map((m, i) =>
@@ -159,6 +265,7 @@ export function MessageList({ messages, activeChoicesId, busy, onPick, onRetry }
             choicesActive={m.id === activeChoicesId}
             canRetry={!busy && i === messages.length - 1}
             onPick={onPick}
+            onFeedback={onFeedback}
             onRetry={() => {
               const q = messages[i - 1];
               if (q?.role === "user") onRetry(q.text, q.choice ?? null);
@@ -166,6 +273,7 @@ export function MessageList({ messages, activeChoicesId, busy, onPick, onRetry }
           />
         ),
       )}
+      {followUps.length > 0 && onAsk && <FollowUps questions={followUps} onAsk={onAsk} disabled={askDisabled} />}
     </>
   );
 }

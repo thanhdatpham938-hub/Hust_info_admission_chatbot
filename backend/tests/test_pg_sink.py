@@ -162,14 +162,106 @@ async def test_runtime_xoa_hoi_thoai_xoa_ca_checkpoint_lan_log():
     from langgraph.checkpoint.base import empty_checkpoint
     tid = str(uuid.uuid4())
     saver, sink = await open_checkpointer(), await open_log_sink()
+    ids = []
     try:
         await saver.aput({"configurable": {"thread_id": tid, "checkpoint_ns": ""}}, empty_checkpoint(), {}, {})
         await sink.write(row(tid))
+        ids = [r["id"] for r in await fetch(sink, tid)]
         rt = Runtime(graph=None, saver=saver, qdrant=None, stack=AsyncExitStack(), sink=sink)
         await rt.delete_thread(tid)
         assert await saver.aget_tuple({"configurable": {"thread_id": tid}}) is None
         assert await fetch(sink, tid) == []
     finally:
-        await cleanup(sink, tid)
+        # Dong da bi xoa noi dung (thread_id = '') -> don theo id, khong theo tid (dot 4: truoc day sot 1 dong/lan chay)
+        async with sink.pool.connection() as con:
+            await con.execute("DELETE FROM app.turn_logs WHERE id = ANY(%s)", (ids,))
         await sink.close()
         await close_checkpointer(saver)
+
+
+# ================================================================ 👍👎 + gop y (PLAN Dot 4 buoc C)
+async def feedback_of(sink, turn_id):
+    async with sink.pool.connection() as con:
+        cur = await con.execute("SELECT * FROM app.feedback WHERE turn_id = %s", (turn_id,))
+        return await cur.fetchall()
+
+
+async def drop_feedback(sink, thread_id):
+    async with sink.pool.connection() as con:
+        await con.execute("DELETE FROM app.feedback WHERE thread_id = %s", (thread_id,))
+
+
+async def test_ban_ghi_log_luu_ma_luot():
+    tid, turn = f"test-{uuid.uuid4()}", str(uuid.uuid4())
+    sink = await open_log_sink()
+    try:
+        await sink.write({**row(tid), "turn_id": turn})
+        assert str((await fetch(sink, tid))[0]["turn_id"]) == turn
+    finally:
+        await cleanup(sink, tid)
+        await sink.close()
+
+
+async def test_gop_y_gui_lai_thi_ghi_de_va_che_noi_dung():
+    tid, turn = f"test-{uuid.uuid4()}", str(uuid.uuid4())
+    sink = await open_log_sink()
+    try:
+        await sink.write_feedback(thread_id=tid, turn_id=turn, rating="up", reason=None, comment=None)
+        await sink.write_feedback(thread_id=tid, turn_id=turn, rating="down", reason="sai_thong_tin",
+                                  comment="sai rồi, gọi em 0912345678")
+        got = await feedback_of(sink, turn)
+        assert len(got) == 1 and (got[0]["rating"], got[0]["reason"]) == ("down", "sai_thong_tin")
+        assert "0912345678" not in got[0]["comment"] and "[SĐT]" in got[0]["comment"]
+    finally:
+        await drop_feedback(sink, tid)
+        await sink.close()
+
+
+async def test_don_gop_y_qua_han_cung_voi_log():
+    old, new = f"test-{uuid.uuid4()}", f"test-{uuid.uuid4()}"
+    t_old, t_new = str(uuid.uuid4()), str(uuid.uuid4())
+    sink = await open_log_sink()
+    try:
+        await sink.write_feedback(thread_id=old, turn_id=t_old, rating="down", reason=None, comment=None)
+        await sink.write_feedback(thread_id=new, turn_id=t_new, rating="up", reason=None, comment=None)
+        async with sink.pool.connection() as con:
+            await con.execute("UPDATE app.feedback SET updated_at = now() - interval '40 days' WHERE turn_id = %s",
+                              (t_old,))
+        await sink.purge(30)
+        assert await feedback_of(sink, t_old) == [] and len(await feedback_of(sink, t_new)) == 1
+    finally:
+        await drop_feedback(sink, new)
+        await sink.close()
+
+
+async def test_xoa_hoi_thoai_xoa_han_gop_y_cua_no():
+    """Anh chot Q6 dot 4: gop y khong co so tien can giu -> xoa han dong."""
+    gone, kept = f"test-{uuid.uuid4()}", f"test-{uuid.uuid4()}"
+    t_gone, t_kept = str(uuid.uuid4()), str(uuid.uuid4())
+    sink = await open_log_sink()
+    try:
+        await sink.write_feedback(thread_id=gone, turn_id=t_gone, rating="down", reason="khac", comment="x")
+        await sink.write_feedback(thread_id=kept, turn_id=t_kept, rating="up", reason=None, comment=None)
+        await sink.delete_thread(gone)
+        assert await feedback_of(sink, t_gone) == [] and len(await feedback_of(sink, t_kept)) == 1
+    finally:
+        await drop_feedback(sink, kept)
+        await sink.close()
+
+
+async def test_gop_y_toi_sau_khi_hoi_thoai_da_xoa_thi_khong_luu():
+    """Review dot 4: tab khac / goi dang bay toi SAU delete_thread -> khong duoc luu lai gop y (cam ket B08)."""
+    tid, turn = f"test-{uuid.uuid4()}", str(uuid.uuid4())
+    sink = await open_log_sink()
+    ids = []
+    try:
+        await sink.write({**row(tid), "turn_id": turn})
+        ids = [r["id"] for r in await fetch(sink, tid)]
+        await sink.delete_thread(tid)
+        await sink.write_feedback(thread_id=tid, turn_id=turn, rating="down", reason="khac", comment="bi mat")
+        assert await feedback_of(sink, turn) == []
+    finally:
+        await drop_feedback(sink, tid)
+        async with sink.pool.connection() as con:
+            await con.execute("DELETE FROM app.turn_logs WHERE id = ANY(%s)", (ids,))
+        await sink.close()

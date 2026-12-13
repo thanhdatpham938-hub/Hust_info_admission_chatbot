@@ -33,7 +33,23 @@ export interface ChatResponse {
   answer: string;
   citations: Citation[];
   clarification: Clarification | null;
+  suggestions?: string[]; // câu gợi ý theo ngữ cảnh (PLAN Đợt 4 bước B); backend cũ không gửi
   metadata: Metadata;
+  turn_id?: string | null; // mã lượt cho 👍👎 (bước C); null khi máy chủ tắt log → ẩn nút
+}
+
+/** Lý do khi bấm 👎 (khớp FeedbackReason ở backend/app/api/schemas.py). */
+export type FeedbackReason = "sai_thong_tin" | "khong_dung_y" | "thieu_thong_tin" | "khac";
+
+export interface Feedback {
+  rating: "up" | "down";
+  reason?: FeedbackReason;
+  comment?: string;
+}
+
+export interface FeedbackRequest extends Feedback {
+  thread_id: string;
+  turn_id: string;
 }
 
 export interface ChatRequest {

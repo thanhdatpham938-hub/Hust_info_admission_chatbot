@@ -4,7 +4,31 @@ Cau mau KHONG qua LLM: tu choi, hoi lai, thong bao, loi he thong deu kiem duoc t
 Danh sach lua chon dung tu `candidates` cua tool, khong do LLM viet. Ngon ngu khac Viet-Anh: in ca hai ban.
 """
 
-OFFICIAL_URL = "https://ts.hust.edu.vn"     # trang tuyen sinh chinh thuc (nguoi dung chot chi dung link nay)
+OFFICIAL_URL = "https://ts.hust.edu.vn"     # trang tuyen sinh chinh thuc: mac dinh khi khong ro don vi (B10)
+
+# B10 (PLAN - Dot 4 Trai nghiem, buoc A; anh chot 2026-12-08): cau "khong co du lieu / khong du tin cay" chi toi DUNG
+# don vi theo topic cua Router. Code ghep, LLM khong viet. Ban Dao tao KHONG dua so dien thoai (trang chinh thuc chi
+# ghi so tung can bo, cac nguon lech nhau).
+CONTACTS = {
+    "ts": {"vi": "trang tuyển sinh chính thức: " + OFFICIAL_URL,
+           "en": "the official admissions site: " + OFFICIAL_URL},
+    "dt": {"vi": "Ban Đào tạo: https://ctt.hust.edu.vn, email dt@hust.edu.vn",
+           "en": "the Office of Academic Affairs: https://ctt.hust.edu.vn, email dt@hust.edu.vn"},
+    "ctsv": {"vi": "Ban Công tác sinh viên: https://ctsv.hust.edu.vn, email ctsv@hust.edu.vn, điện thoại 024 3869 3108",
+             "en": "the Office of Student Affairs: https://ctsv.hust.edu.vn, email ctsv@hust.edu.vn, "
+                   "phone 024 3869 3108"},
+}
+# hoc_phi -> Ban Dao tao (anh chon (b) 2026-12-08: quyet dinh hoc phi dang tren ctt.hust.edu.vn). Khong theo intent:
+# hoc vu va CTSV cung REGULATION_QUERY. truong_khoa -> tuyen sinh (thong bao Khoa da co node announcement).
+TOPIC_CONTACT = {"hoc_vu": "dt", "hoc_phi": "dt", "ho_tro_tai_chinh": "ctsv", "doi_song": "ctsv"}
+
+
+def contact_for(topic: str | None, tools: list[str]) -> dict[str, str]:
+    """{"vi", "en"} cua don vi lien he; render() tu lay ban theo ngon ngu (ca khi in song ngu).
+    Khong co topic (duong tat pick_choice khong goi Router): chon theo tool; con lai -> Ban Tuyen sinh."""
+    if topic is None and "tuition_fees" in tools:
+        return CONTACTS["dt"]
+    return CONTACTS[TOPIC_CONTACT.get(topic or "", "ts")]
 
 # Pham vi du lieu cho cau "ban lam duoc gi". GIU KHOP voi SCOPE o frontend/components/Layout/InfoPanel.tsx
 # (dot 4 se cho frontend lay tu /api/health de chi con mot ban).
@@ -92,10 +116,8 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "en": "Please ask about fewer programs/years at a time (at most 3 programs, 3 years and 3 methods per "
               "question)."},
     "not_found": {
-        "vi": "Mình chưa có dữ liệu về {missing}.{available} Bạn có thể kiểm tra tại trang tuyển sinh chính thức: "
-              + OFFICIAL_URL,
-        "en": "I don't have data on {missing}.{available} You can check the official admissions site: "
-              + OFFICIAL_URL},
+        "vi": "Mình chưa có dữ liệu về {missing}.{available} Bạn có thể kiểm tra tại {contact}",
+        "en": "I don't have data on {missing}.{available} You can check {contact}"},
     # B04/B05 (PLAN - Sua loi P0 (v1), buoc B): danh sach do tool sinh tu bang du lieu (Missing.options)
     "method_not_recognized": {
         "vi": "Mình chưa nhận ra phương thức \"{mention}\". Với năm bạn hỏi, dữ liệu có điểm chuẩn theo các phương "
@@ -107,9 +129,9 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "en": "I couldn't recognize the program group \"{mention}\". Available groups (Vietnamese names): {options}."},
     "low_confidence": {
         "vi": "Mình không tìm thấy thông tin đủ tin cậy trong nguồn dữ liệu hiện tại để trả lời câu này. Bạn có thể "
-              "kiểm tra tại nguồn chính thức của HUST: " + OFFICIAL_URL,
+              "kiểm tra tại {contact}",
         "en": "I couldn't find reliable enough information in my current sources to answer this. Please check "
-              "HUST's official sources: " + OFFICIAL_URL},
+              "{contact}"},
     "announcement": {
         "vi": "Thông báo và tin tức của {faculty} thay đổi thường xuyên nên mình chưa tra trực tiếp được. Bạn xem "
               "tại kênh chính thức: {url}",
@@ -161,6 +183,8 @@ KIND = {"program": ("ngành", "programs"), "program_group": ("ngành", "programs
 
 
 def _one(code: str, lang: str, **kw) -> str:
+    """Tham so dang {"vi", "en"} (vd `contact`) -> lay ban dung ngon ngu cua cau."""
+    kw = {k: v[lang] if isinstance(v, dict) else v for k, v in kw.items()}
     return TEMPLATES[code][lang].format(**kw)
 
 

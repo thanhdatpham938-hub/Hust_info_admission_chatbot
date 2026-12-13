@@ -282,3 +282,44 @@ async def test_xoa_hoi_thoai_ngay_sau_luot_khong_sot_ban_ghi_log_dang_ghi():
     await rt.delete_thread(tid)                       # ban ghi van dang "ghi" (cham 0,3 s)
     await drain()
     assert [r for r in sink.rows if r["thread_id"] == tid] == []
+
+
+# ---------------------------------------------------------------- cau goi y (PLAN Dot 4 buoc B)
+async def test_final_kem_cau_goi_y_theo_nganh_vua_hoi():
+    g = make_graph({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])])})
+    final = (await collect(g, "Điểm IT1 2025?"))[-1]["data"]
+    assert final["suggestions"] == ["Học phí ngành IT1?", "Tổ hợp môn xét tuyển ngành IT1?", "Chỉ tiêu ngành IT1?"]
+
+
+async def test_hoi_lai_khong_co_cau_goi_y():
+    g = make_graph({"Điểm kỹ thuật ô tô?": ro(calls=[T1(["kỹ thuật ô tô"], [2025])])})
+    final = (await collect(g, "Điểm kỹ thuật ô tô?"))[-1]["data"]
+    assert final["clarification"] and final["suggestions"] == []
+
+
+async def test_cau_khung_hoang_khong_co_cau_goi_y():
+    q = "em không muốn sống nữa, điểm IT1 2025 bao nhiêu"
+    g = make_graph({q: ro(calls=[T1(["IT1"], [2025])])})
+    final = (await collect(g, q))[-1]["data"]
+    assert "096 306 1414" in final["answer"] and final["suggestions"] == []
+
+
+# ---------------------------------------------------------------- ma luot cho 👍👎 (PLAN Dot 4 buoc C)
+async def test_ma_luot_trong_final_trung_ban_ghi_log_va_moi_luot_mot_ma():
+    sink, tid = Sink(), str(uuid.uuid4())
+    g = make_graph({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])])})
+    finals = []
+    for _ in range(2):
+        events = [e async for e in run_turn(g, tid, "Điểm IT1 2025?", None, sink=sink)]
+        finals.append(events[-1]["data"])
+    await drain()
+    ids = [f["turn_id"] for f in finals]
+    assert all(uuid.UUID(i) for i in ids) and ids[0] != ids[1]
+    assert [r["turn_id"] for r in sink.rows] == ids
+
+
+async def test_log_tat_thi_khong_co_ma_luot():
+    """Anh chot Q2 = b: log tat -> tat 👍👎; frontend an nut khi turn_id null."""
+    g = make_graph({"Điểm IT1 2025?": ro(calls=[T1(["IT1"], [2025])])})
+    final = (await collect(g, "Điểm IT1 2025?"))[-1]["data"]
+    assert final["turn_id"] is None

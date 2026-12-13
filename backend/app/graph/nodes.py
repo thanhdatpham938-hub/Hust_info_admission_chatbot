@@ -25,6 +25,7 @@ from app.graph.context_rules import (
 from app.graph.crisis import is_crisis, with_support
 from app.graph.dispatch import TOOL_TIMEOUT_S, run_calls
 from app.graph.events import emit
+from app.graph.followups import followups
 from app.graph.guardrails.check import finalize, text_only, verify
 from app.graph.prefilter import GATE_INTENT, prefilter
 from app.graph.router import RouterError, calls_as_dicts, looks_english
@@ -98,7 +99,7 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
         if out.calls:
             return {"turn": {**t, "calls": out.calls, "language": lang,
                              "intent": p.get("intent", ctx.get("last_intent") or "ADMISSION_QUERY"),
-                             "route": "run_tools"}}
+                             "topic": p.get("topic"), "route": "run_tools"}}
         if out.too_many:
             return {"turn": {**t, "language": lang, "intent": "CLARIFICATION_NEEDED", "route": "clarification",
                              "fallback_reason": "too_many_choices"}}
@@ -225,6 +226,7 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
         if reason == "ambiguous":
             pending = build_pending(t["calls"], t["results"])
             pending["intent"] = t.get("intent", "ADMISSION_QUERY")
+            pending["topic"] = (t.get("router") or {}).get("topic")     # B10 o luot chon (khong goi Router)
             code = "ambiguous"
         else:                                              # unclear / too_many_choices: van giu pending cu
             pending = ctx["pending"]
@@ -252,6 +254,9 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
         t = s["turn"]
         lang, reason = t.get("language", "vi"), t.get("fallback_reason") or "no_tool"
         kw = {}
+        if reason in ("not_found", "low_confidence"):        # B10: chi toi dung don vi theo topic
+            kw["contact"] = T.contact_for((t.get("router") or {}).get("topic") or t.get("topic"),
+                                          [c["tool"] for c in t.get("calls") or []])
         if reason == "not_found":
             kw["missing"], kw["available"] = T.missing_parts(t.get("results") or [], lang)
         if reason in NOT_RECOGNIZED:
@@ -340,10 +345,10 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
         outcome = t.get("outcome", "refused")
         # Cau khung hoang (PLAN Dot 3 buoc C): moi nhanh deu qua day -> mot cho ghep khoi ho tro. Lich su luu cau tra
         # loi THAT (khoi ho tro dung dau se chiem het ~500 ky tu duoc giu, Router luot sau mat ngu canh)
-        crisis, remembered = {}, t.get("answer", "")
+        remembered = t.get("answer", "")
         if is_crisis(t["question"]):
             shown = with_support(remembered, outcome, t.get("language") or "vi")
-            crisis = {"turn": {**t, "answer": shown, "crisis": True}}
+            t = {**t, "answer": shown, "crisis": True}
             if outcome not in ("answered", "clarify"):
                 remembered = shown
         if outcome == "answered":
@@ -354,7 +359,8 @@ def make_nodes(deps: GraphDeps) -> dict[str, Callable]:
         else:
             new = update_context(ctx, outcome)            # refused / cancel / released
         new["last_language"] = t.get("language") or ctx.get("last_language", "vi")
-        return {**crisis, "context": new,
+        # Cau goi y (PLAN Dot 4 buoc B): theo tool + nganh xac nhan trong luot nay
+        return {"turn": {**t, "suggestions": followups(t)}, "context": new,
                 "messages": append_message(s.get("messages") or [], "assistant", remembered)}
 
     return {"start_turn": start_turn, "pick_choice": pick_node, "router": router_node, "merge": merge_node,

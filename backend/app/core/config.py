@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     trusted_proxy_hops: int = 0
     # Xoa hoi thoai (B08) dem RIENG: don lich su sau khi vua hoi nhieu khong bi 429 (review dot 3)
     delete_rate_limit_per_min: int = 60
+    feedback_rate_limit_per_min: int = 30          # 👍👎 dem rieng (PLAN Dot 4 buoc C)
     # Tran ca he thong moi ngay, gio VN (PLAN Dot 3 buoc B; anh chot 2026-12-07). Qua tran -> 503 DAILY_LIMIT
     daily_cost_cap_usd: float = 2.0
     daily_turn_cap: int = 3000

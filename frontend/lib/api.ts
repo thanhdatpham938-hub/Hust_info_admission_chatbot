@@ -1,7 +1,7 @@
 // Gọi /api/chat/stream (PLAN - Frontend 3.1, 3.3; seam S3).
 // Mọi lỗi (HTTP khác 200, mất mạng) đổi thành sự kiện `error` + `done`: giao diện chỉ xử lý một loại luồng.
 import { parseSSE } from "./sse";
-import type { ChatRequest, ErrorData, StreamEvent } from "./types";
+import type { ChatRequest, ErrorData, FeedbackRequest, StreamEvent } from "./types";
 
 export interface StreamOptions {
   baseUrl: string;
@@ -77,6 +77,21 @@ export async function* streamChat(req: ChatRequest, opts: StreamOptions): AsyncG
 const DELETE_TRIES = 3;
 const MAX_WAIT_MS = 10_000;
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** 👍👎 + góp ý (PLAN Đợt 4 bước C). Lỗi gì cũng trả false: góp ý là việc phụ, không làm hỏng trang. */
+export async function sendFeedback(
+  body: FeedbackRequest,
+  opts: { baseUrl: string; fetch?: typeof fetch },
+): Promise<boolean> {
+  try {
+    const res = await (opts.fetch ?? fetch)(`${opts.baseUrl}/api/feedback`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
 
 export async function deleteThread(
   id: string,
